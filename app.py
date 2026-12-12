@@ -1,0 +1,170 @@
+import streamlit as st
+import hashlib
+from supabase import create_client
+from datetime import datetime, timedelta
+
+# ===== SETTING SUPABASE =====
+SUPABASE_URL = "MASUK_URL_SUPABASE_KAU"
+SUPABASE_KEY = "MASUK_ANON_KEY_KAU"
+supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
+
+def hash_pw(pw):
+    return hashlib.sha256(pw.encode()).hexdigest()
+
+st.set_page_config(page_title="BID MOTOR", page_icon="🏍️")
+
+if "phone" not in st.session_state:
+    st.session_state.phone = None
+    st.session_state.nama = ""
+    st.session_state.role = "user"
+
+# ===== LOGIN / DAFTAR =====
+if st.session_state.phone is None:
+    st.title("🏍️ BID MOTOR MALAYSIA")
+    st.write("Motor secondhand orang biasa, bid macam eBay. Login pakai No Phone je.")
+
+    tab_login, tab_daftar = st.tabs(["Login", "Daftar Baru"])
+
+    with tab_login:
+        phone = st.text_input("No Phone", placeholder="012-3456789")
+        pw = st.text_input("Password", type="password")
+        if st.button("LOGIN", use_container_width=True):
+            res = supabase.table("users").select("*").eq("phone", phone).execute()
+            if res.data and res.data[0]["password"] == hash_pw(pw):
+                st.session_state.phone = phone
+                st.session_state.nama = res.data[0]["nama"]
+                st.session_state.role = res.data[0]["role"]
+                st.rerun()
+            else:
+                st.error("No phone atau password salah.")
+
+    with tab_daftar:
+        nama = st.text_input("Nama Penuh")
+        phone_baru = st.text_input("No Phone Baru", placeholder="012-3456789")
+        pw_baru = st.text_input("Buat Password", type="password")
+        if st.button("DAFTAR", use_container_width=True):
+            check = supabase.table("users").select("*").eq("phone", phone_baru).execute()
+            if check.data:
+                st.error("No phone ni dah daftar dah.")
+            elif not nama or not phone_baru or not pw_baru:
+                st.error("Isi semua dulu bro.")
+            else:
+                supabase.table("users").insert({
+                    "nama": nama,
+                    "phone": phone_baru,
+                    "password": hash_pw(pw_baru),
+                    "role": "user"
+                }).execute()
+                st.success("Dah daftar! Pergi tab Login sekarang.")
+    st.stop()
+
+# ===== SIDEBAR =====
+st.sidebar.write(f"Hi, {st.session_state.nama} 👋")
+st.sidebar.write(f"📱 {st.session_state.phone}")
+if st.sidebar.button("Logout"):
+    st.session_state.phone = None
+    st.session_state.nama = ""
+    st.session_state.role = "user"
+    st.rerun()
+
+if st.session_state.role == "admin":
+    menu = st.sidebar.selectbox("Menu", ["🏍️ Bid Motor", "➕ Jual Motor Saya", "👑 Admin Panel"])
+else:
+    menu = st.sidebar.selectbox("Menu", ["🏍️ Bid Motor", "➕ Jual Motor Saya"])
+
+# ===== PAGE 1: BID MOTOR =====
+if menu == "🏍️ Bid Motor":
+    st.title("🏍️ Motor Tengah Bid")
+    motors = supabase.table("motors").select("*").eq("status", "live").order("created_at", desc=True).execute().data
+
+    if not motors:
+        st.info("Belum ada motor lagi. Kau jadi orang pertama letak motor!")
+
+    for m in motors:
+        with st.container(border=True):
+            st.subheader(f"{m['model']} - {m['plat']}")
+            st.write(f"📅 {m['tahun']} | 🛣️ {m['mileage']} KM | 📍 {m['lokasi']}")
+            st.write(f"📄 Roadtax: {m['roadtax']} | Geran: {m['geran']}")
+            st.write(f"📝 {m['penerangan']}")
+
+            if m.get("gambar_url"):
+                st.image(m["gambar_url"], use_container_width=True)
+
+            st.markdown(f"### 💰 Harga Sekarang: RM {m['harga_now']}")
+
+            last_bid = supabase.table("bids").select("*").eq("motor_id", m["id"]).order("harga", desc=True).limit(1).execute().data
+            if last_bid:
+                st.caption(f"Leading: {last_bid[0]['bidder_nama']} - RM {last_bid[0]['harga']}")
+
+            col1, col2 = st.columns(2)
+            with col1:
+                bid_baru = m["harga_now"] + 100
+                if st.button(f"BID RM {bid_baru} (+RM100)", key=f"bid_{m['id']}", use_container_width=True):
+                    supabase.table("bids").insert({
+                        "motor_id": m["id"],
+                        "bidder_phone": st.session_state.phone,
+                        "bidder_nama": st.session_state.nama,
+                        "harga": bid_baru
+                    }).execute()
+                    supabase.table("motors").update({"harga_now": bid_baru}).eq("id", m["id"]).execute()
+                    st.success(f"Kau dah bid RM {bid_baru}!")
+                    st.rerun()
+            with col2:
+                seller_no = m["seller_phone"]
+                if seller_no.startswith("0"):
+                    seller_no = "60" + seller_no[1:]
+                wa_link = f"https://wa.me/{seller_no}?text=Hi, saya nak tanya pasal motor {m['model']} {m['plat']} kat BID MOTOR"
+                st.link_button("WhatsApp Seller 📲", wa_link, use_container_width=True)
+
+# ===== PAGE 2: JUAL MOTOR =====
+elif menu == "➕ Jual Motor Saya":
+    st.title("➕ Letak Motor Kau Untuk Bid")
+    st.write("Isi betul-betul. Kalau tipu pasal geran / mileage, admin akan ban.")
+
+    with st.form("jual_motor"):
+        model_pilihan = st.selectbox("Model", ["Yamaha Y15ZR", "Yamaha NVX 155", "Honda RSX 150", "Honda Vario 160", "Yamaha LC135", "Lain-lain"])
+        model = st.text_input("Taip Model Motor") if model_pilihan == "Lain-lain" else model_pilihan
+        tahun = st.number_input("Tahun", 2015, 2026, 2021)
+        plat = st.text_input("No Plat", placeholder="BXX 1234").upper()
+        mileage = st.number_input("Mileage (KM)", 0, 200000, 15000)
+        roadtax = st.selectbox("Roadtax", ["Hidup", "Mati"])
+        geran = st.selectbox("Geran", ["Ada, Nama Sendiri", "Ada, Boleh Tukar Nama", "Tiada Geran"])
+        lokasi = st.text_input("Lokasi", placeholder="Shah Alam, Selangor")
+        harga_mula = st.number_input("Harga Mula Bid (RM)", 500, 50000, 3500)
+        penerangan = st.text_area("Penerangan", placeholder="Contoh: Motor jaga elok, servis on time, tayar baru, tak pernah accident...")
+        gambar_url = st.text_input("Link Gambar Motor", placeholder="Paste link Google Drive / Imgur")
+        hari = st.slider("Berapa hari nak buka bid?", 1, 7, 3)
+        submit = st.form_submit_button("LETAK MOTOR UNTUK BID 🚀", use_container_width=True)
+
+        if submit:
+            if not model or not plat or not lokasi:
+                st.error("Isi Model, No Plat dan Lokasi dulu.")
+            else:
+                end = datetime.now() + timedelta(days=hari)
+                supabase.table("motors").insert({
+                    "seller_phone": st.session_state.phone,
+                    "seller_nama": st.session_state.nama,
+                    "model": model,
+                    "tahun": tahun,
+                    "plat": plat,
+                    "mileage": mileage,
+                    "roadtax": roadtax,
+                    "geran": geran,
+                    "lokasi": lokasi,
+                    "harga_mula": harga_mula,
+                    "harga_now": harga_mula,
+                    "penerangan": penerangan,
+                    "gambar_url": gambar_url,
+                    "status": "live",
+                    "end_time": end.isoformat()
+                }).execute()
+                st.success("Motor kau dah naik! Orang dah boleh bid sekarang.")
+                st.balloons()
+
+# ===== PAGE 3: ADMIN =====
+elif menu == "👑 Admin Panel":
+    st.title("👑 Admin Panel - Duit Kau")
+    motors = supabase.table("motors").select("*").execute().data
+    st.metric("Jumlah Motor Pernah Diletak", len(motors))
+    st.metric("Anggaran Komisyen (RM100 x motor)", f"RM {len(motors) * 100}")
+    st.dataframe(motors)
