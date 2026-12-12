@@ -4,8 +4,8 @@ from supabase import create_client
 from datetime import datetime, timedelta
 
 # ===== SETTING SUPABASE =====
-SUPABASE_URL = "MASUK_URL_SUPABASE_KAU"
-SUPABASE_KEY = "MASUK_ANON_KEY_KAU"
+SUPABASE_URL = "NEXT_PUBLIC_SUPABASE_URL=https://xkgncyyaoyjbuogprbpd.supabase.co"
+SUPABASE_KEY = "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_6dDokg1l8UI2xdhlHn0fpg_KDxyjxY1"
 supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
 
 def hash_pw(pw):
