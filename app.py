@@ -3,11 +3,15 @@ import hashlib
 from supabase import create_client
 from datetime import datetime, timedelta
 import streamlit.components.v1 as components
+import uuid
 
 # ===== SETTING SUPABASE =====
 SUPABASE_URL = "https://xkgncyyaoyjbuogprbpd.supabase.co"
 SUPABASE_KEY = "sb_publishable_6dDokg1l8UI2xdhlHn0fpg_KDxyjxY1"
 supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
+
+# ===== COVER BID MOTOR - DARI GITHUB KAU =====
+COVER_URL = "https://raw.githubusercontent.com/hafisjacobin-wq/BID-MOTOR/main/WhatsApp%20Image%202026-12-13%20at%2014.07.42.jpeg"
 
 def hash_pw(pw):
     return hashlib.sha256(pw.encode()).hexdigest()
@@ -67,10 +71,22 @@ def dah_tamat(end_time_str):
         return False
 
 def sorok_plat(plat):
-    # JKC8022 -> JKC80XX
     if not plat or len(plat) < 3:
         return plat
     return plat[:-2] + "XX"
+
+# ===== FUNCTION UPLOAD 3 GAMBAR KE SUPABASE STORAGE =====
+def upload_gambar_motor(files):
+    urls = []
+    for f in files:
+        # Bagi nama unik supaya tak bertindih
+        nama_file = f"{uuid.uuid4()}_{f.name}"
+        # Upload ke bucket motor-images
+        supabase.storage.from_("motor-images").upload(nama_file, f.getvalue(), {"content-type": f.type})
+        # Ambil link public
+        public_url = supabase.storage.from_("motor-images").get_public_url(nama_file)
+        urls.append(public_url)
+    return urls
 
 if "phone" not in st.session_state:
     st.session_state.phone = None
@@ -79,6 +95,7 @@ if "phone" not in st.session_state:
 
 # ===== LOGIN / DAFTAR =====
 if st.session_state.phone is None:
+    st.image(COVER_URL, use_container_width=True)
     st.title("🏍️ BID MOTOR MALAYSIA")
     st.write("Motor secondhand orang biasa, bid macam eBay. Login pakai No Phone je.")
     tab_login, tab_daftar = st.tabs(["Login", "Daftar Baru"])
@@ -130,6 +147,7 @@ else:
 
 # ===== PAGE 1: BID MOTOR =====
 if menu == "🏍️ Bid Motor":
+    st.image(COVER_URL, use_container_width=True)
     st.title("🏍️ Motor Tengah Bid")
     motors = supabase.table("motors").select("*").eq("status", "live").order("created_at", desc=True).execute().data
     if not motors:
@@ -141,8 +159,15 @@ if menu == "🏍️ Bid Motor":
             st.write(f"📅 {m['tahun']} | 🛣️ {m['mileage']} KM | 📍 {m['lokasi']}")
             st.write(f"📄 Roadtax: {m['roadtax']} | Geran: {m['geran']}")
             st.write(f"📝 {m['penerangan']}")
+            # === PAPAR 3 GAMBAR ===
             if m.get("gambar_url"):
-                st.image(m["gambar_url"], use_container_width=True)
+                # gambar_url sekarang simpan 3 link, dipisah dengan koma
+                list_gambar = m["gambar_url"].split(",") if "," in m["gambar_url"] else [m["gambar_url"]]
+                # Papar dalam 3 column sebelah-sebelah
+                cols = st.columns(len(list_gambar))
+                for i, g in enumerate(list_gambar):
+                    with cols[i]:
+                        st.image(g.strip(), use_container_width=True)
             tunjuk_timer(m.get("end_time"), m["id"])
             tamat = dah_tamat(m.get("end_time"))
             if tamat:
@@ -170,7 +195,6 @@ if menu == "🏍️ Bid Motor":
                 else:
                     st.button("BID DITUTUP 🔒", key=f"bid_closed_{m['id']}", disabled=True, use_container_width=True)
             with col2:
-                # === WHATSAPP HANYA UNTUK PEMENANG LEPAS TAMAT ===
                 if tamat and pemenang_phone == st.session_state.phone:
                     seller_no = m["seller_phone"]
                     if seller_no.startswith("0"):
@@ -183,7 +207,7 @@ if menu == "🏍️ Bid Motor":
                 else:
                     st.info("🔒 WhatsApp seller akan dibuka untuk pemenang lepas bid tamat. Deal dalam BID MOTOR je, dilarang deal tepi.")
 
-# ===== PAGE 2: JUAL MOTOR =====
+# ===== PAGE 2: JUAL MOTOR - UPLOAD 3 GAMBAR =====
 elif menu == "➕ Jual Motor Saya":
     st.title("➕ Letak Motor Kau Untuk Bid")
     st.write("Isi betul-betul. Kalau tipu pasal geran / mileage, admin akan ban.")
@@ -198,31 +222,42 @@ elif menu == "➕ Jual Motor Saya":
         lokasi = st.text_input("Lokasi", placeholder="Shah Alam, Selangor")
         harga_mula = st.number_input("Harga Mula Bid (RM)", 500, 50000, 3500)
         penerangan = st.text_area("Penerangan", placeholder="Contoh: Motor jaga elok, servis on time, tayar baru, tak pernah accident...")
-        gambar_url = st.text_input("Link Gambar Motor", placeholder="Paste link Google Drive / Imgur")
+        # === NI YANG BARU - UPLOAD 3 GAMBAR ===
+        st.write("📸 Upload Gambar Motor (Max 3 keping - Depan, Tepi, Belakang)")
+        gambar_files = st.file_uploader("Pilih 3 Gambar Motor", type=["jpg", "jpeg", "png"], accept_multiple_files=True)
+        st.caption("Tips: Gambar 1 = Depan, Gambar 2 = Tepi, Gambar 3 = Belakang / Meter")
         hari = st.slider("Berapa hari nak buka bid?", 1, 7, 3)
         submit = st.form_submit_button("LETAK MOTOR UNTUK BID 🚀", use_container_width=True)
         if submit:
             if not model or not plat or not lokasi:
                 st.error("Isi Model, No Plat dan Lokasi dulu.")
+            elif not gambar_files:
+                st.error("Upload gambar dulu bro, minimum 1 gambar.")
+            elif len(gambar_files) > 3:
+                st.error("Max 3 gambar je bro. Buang yang lebih tu.")
             else:
-                end = datetime.now() + timedelta(days=hari)
-                supabase.table("motors").insert({
-                    "seller_phone": st.session_state.phone,
-                    "seller_nama": st.session_state.nama,
-                    "model": model,
-                    "tahun": tahun,
-                    "plat": plat,
-                    "mileage": mileage,
-                    "roadtax": roadtax,
-                    "geran": geran,
-                    "lokasi": lokasi,
-                    "harga_mula": harga_mula,
-                    "harga_now": harga_mula,
-                    "penerangan": penerangan,
-                    "gambar_url": gambar_url,
-                    "status": "live",
-                    "end_time": end.isoformat()
-                }).execute()
+                with st.spinner("Tengah upload gambar... Tunggu jap..."):
+                    urls = upload_gambar_motor(gambar_files)
+                    # Simpan 3 link dalam 1 column, pisah dengan koma
+                    gambar_url_gabung = ",".join(urls)
+                    end = datetime.now() + timedelta(days=hari)
+                    supabase.table("motors").insert({
+                        "seller_phone": st.session_state.phone,
+                        "seller_nama": st.session_state.nama,
+                        "model": model,
+                        "tahun": tahun,
+                        "plat": plat,
+                        "mileage": mileage,
+                        "roadtax": roadtax,
+                        "geran": geran,
+                        "lokasi": lokasi,
+                        "harga_mula": harga_mula,
+                        "harga_now": harga_mula,
+                        "penerangan": penerangan,
+                        "gambar_url": gambar_url_gabung,
+                        "status": "live",
+                        "end_time": end.isoformat()
+                    }).execute()
                 st.success("Motor kau dah naik! Orang dah boleh bid sekarang.")
                 st.balloons()
 
