@@ -5,8 +5,8 @@ from datetime import datetime, timedelta
 import streamlit.components.v1 as components
 import uuid
 
-# ===== SETTING SUPABASE - YANG BETUL KAU PUNYA =====
-SUPABASE_URL = "https://xiqgjuuphoveldhwbmhr.supabase.co"
+# ===== SETTING SUPABASE - PROJECT KAU YANG BETUL =====
+SUPABASE_URL = "https://xiqgjuuphoveldhwbkuxj.supabase.co"
 SUPABASE_KEY = "sb_publishable_0FUvZd7_nHu87aI8J7wVOA_8F15IMps"
 supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
 
@@ -18,6 +18,7 @@ def hash_pw(pw):
 
 st.set_page_config(page_title="BID MOTOR", page_icon="🏍️")
 
+# ===== FUNCTION TIMER COUNTDOWN =====
 def tunjuk_timer(end_time_str, motor_id):
     if not end_time_str:
         return
