@@ -14,7 +14,7 @@ def hash_pw(pw):
 
 st.set_page_config(page_title="BID MOTOR", page_icon="🏍️")
 
-# ===== FUNCTION TIMER COUNTDOWN - VERSI BETUL =====
+# ===== FUNCTION TIMER COUNTDOWN =====
 def tunjuk_timer(end_time_str, motor_id):
     if not end_time_str:
         return
@@ -23,7 +23,6 @@ def tunjuk_timer(end_time_str, motor_id):
         end_ts = int(end_dt.timestamp() * 1000)
     except:
         return
-
     html_code = f"""
     <div id="wrap-{motor_id}" style="background:#111; color:#00ff00; padding:12px; border-radius:10px; text-align:center; font-size:20px; font-weight:bold; font-family:sans-serif;">
         ⏰ TINGGAL: <span id="timer-{motor_id}">Loading...</span>
@@ -67,6 +66,12 @@ def dah_tamat(end_time_str):
     except:
         return False
 
+def sorok_plat(plat):
+    # JKC8022 -> JKC80XX
+    if not plat or len(plat) < 3:
+        return plat
+    return plat[:-2] + "XX"
+
 if "phone" not in st.session_state:
     st.session_state.phone = None
     st.session_state.nama = ""
@@ -76,9 +81,7 @@ if "phone" not in st.session_state:
 if st.session_state.phone is None:
     st.title("🏍️ BID MOTOR MALAYSIA")
     st.write("Motor secondhand orang biasa, bid macam eBay. Login pakai No Phone je.")
-
     tab_login, tab_daftar = st.tabs(["Login", "Daftar Baru"])
-
     with tab_login:
         phone = st.text_input("No Phone", placeholder="012-3456789")
         pw = st.text_input("Password", type="password")
@@ -91,7 +94,6 @@ if st.session_state.phone is None:
                 st.rerun()
             else:
                 st.error("No phone atau password salah.")
-
     with tab_daftar:
         nama = st.text_input("Nama Penuh")
         phone_baru = st.text_input("No Phone Baru", placeholder="012-3456789")
@@ -130,33 +132,27 @@ else:
 if menu == "🏍️ Bid Motor":
     st.title("🏍️ Motor Tengah Bid")
     motors = supabase.table("motors").select("*").eq("status", "live").order("created_at", desc=True).execute().data
-
     if not motors:
         st.info("Belum ada motor lagi. Kau jadi orang pertama letak motor!")
-
     for m in motors:
         with st.container(border=True):
-            st.subheader(f"{m['model']} - {m['plat']}")
+            plat_papar = sorok_plat(m['plat'])
+            st.subheader(f"{m['model']} - {plat_papar}")
             st.write(f"📅 {m['tahun']} | 🛣️ {m['mileage']} KM | 📍 {m['lokasi']}")
             st.write(f"📄 Roadtax: {m['roadtax']} | Geran: {m['geran']}")
             st.write(f"📝 {m['penerangan']}")
-
             if m.get("gambar_url"):
                 st.image(m["gambar_url"], use_container_width=True)
-
-            # === TIMER COUNTDOWN DI SINI ===
             tunjuk_timer(m.get("end_time"), m["id"])
             tamat = dah_tamat(m.get("end_time"))
-
             if tamat:
                 st.error("🔴 BID NI DAH TAMAT")
             else:
                 st.markdown(f"### 💰 Harga Sekarang: RM {m['harga_now']}")
-
             last_bid = supabase.table("bids").select("*").eq("motor_id", m["id"]).order("harga", desc=True).limit(1).execute().data
+            pemenang_phone = last_bid[0]['bidder_phone'] if last_bid else None
             if last_bid:
                 st.caption(f"Leading: {last_bid[0]['bidder_nama']} - RM {last_bid[0]['harga']}")
-
             col1, col2 = st.columns(2)
             with col1:
                 if not tamat:
@@ -174,17 +170,23 @@ if menu == "🏍️ Bid Motor":
                 else:
                     st.button("BID DITUTUP 🔒", key=f"bid_closed_{m['id']}", disabled=True, use_container_width=True)
             with col2:
-                seller_no = m["seller_phone"]
-                if seller_no.startswith("0"):
-                    seller_no = "60" + seller_no[1:]
-                wa_link = f"https://wa.me/{seller_no}?text=Hi, saya nak tanya pasal motor {m['model']} {m['plat']} kat BID MOTOR"
-                st.link_button("WhatsApp Seller 📲", wa_link, use_container_width=True)
+                # === WHATSAPP HANYA UNTUK PEMENANG LEPAS TAMAT ===
+                if tamat and pemenang_phone == st.session_state.phone:
+                    seller_no = m["seller_phone"]
+                    if seller_no.startswith("0"):
+                        seller_no = "60" + seller_no[1:]
+                    wa_link = f"https://wa.me/{seller_no}?text=Hi, saya PEMENANG bid motor {m['model']} {m['plat']} kat BID MOTOR. Harga menang RM {m['harga_now']}"
+                    st.link_button("WhatsApp Seller - KAU MENANG! 🏆", wa_link, use_container_width=True)
+                    st.success(f"Tahniah! Kau menang! No Plat penuh: {m['plat']}")
+                elif tamat:
+                    st.info("Bid dah tamat. WhatsApp seller hanya dibuka untuk pemenang.")
+                else:
+                    st.info("🔒 WhatsApp seller akan dibuka untuk pemenang lepas bid tamat. Deal dalam BID MOTOR je, dilarang deal tepi.")
 
 # ===== PAGE 2: JUAL MOTOR =====
 elif menu == "➕ Jual Motor Saya":
     st.title("➕ Letak Motor Kau Untuk Bid")
     st.write("Isi betul-betul. Kalau tipu pasal geran / mileage, admin akan ban.")
-
     with st.form("jual_motor"):
         model_pilihan = st.selectbox("Model", ["Yamaha Y15ZR", "Yamaha NVX 155", "Honda RSX 150", "Honda Vario 160", "Yamaha LC135", "Lain-lain"])
         model = st.text_input("Taip Model Motor") if model_pilihan == "Lain-lain" else model_pilihan
@@ -199,7 +201,6 @@ elif menu == "➕ Jual Motor Saya":
         gambar_url = st.text_input("Link Gambar Motor", placeholder="Paste link Google Drive / Imgur")
         hari = st.slider("Berapa hari nak buka bid?", 1, 7, 3)
         submit = st.form_submit_button("LETAK MOTOR UNTUK BID 🚀", use_container_width=True)
-
         if submit:
             if not model or not plat or not lokasi:
                 st.error("Isi Model, No Plat dan Lokasi dulu.")
