@@ -2,6 +2,7 @@ import streamlit as st
 import hashlib
 from supabase import create_client
 from datetime import datetime, timedelta
+import streamlit.components.v1 as components
 
 # ===== SETTING SUPABASE =====
 SUPABASE_URL = "https://xkgncyyaoyjbuogprbpd.supabase.co"
@@ -13,28 +14,27 @@ def hash_pw(pw):
 
 st.set_page_config(page_title="BID MOTOR", page_icon="🏍️")
 
-# ===== FUNCTION TIMER COUNTDOWN =====
+# ===== FUNCTION TIMER COUNTDOWN - VERSI BETUL =====
 def tunjuk_timer(end_time_str, motor_id):
     if not end_time_str:
-        return True
+        return
     try:
-        # Convert ke timestamp untuk JavaScript
         end_dt = datetime.fromisoformat(str(end_time_str).replace("Z", ""))
         end_ts = int(end_dt.timestamp() * 1000)
     except:
-        return True
+        return
 
-    st.markdown(f"""
-    <div id="timer-wrap-{motor_id}" style="background:#111; color:#00ff00; padding:12px; border-radius:10px; text-align:center; font-size:20px; font-weight:bold; margin-bottom:10px;">
+    html_code = f"""
+    <div id="wrap-{motor_id}" style="background:#111; color:#00ff00; padding:12px; border-radius:10px; text-align:center; font-size:20px; font-weight:bold; font-family:sans-serif;">
         ⏰ TINGGAL: <span id="timer-{motor_id}">Loading...</span>
     </div>
     <script>
-    function updateTimer{motor_id}() {{
+    function updateTimer_{motor_id}() {{
         var end = {end_ts};
         var now = new Date().getTime();
         var diff = end - now;
         var el = document.getElementById("timer-{motor_id}");
-        var wrap = document.getElementById("timer-wrap-{motor_id}");
+        var wrap = document.getElementById("wrap-{motor_id}");
         if (!el) return;
         if (diff <= 0) {{
             el.innerHTML = "TAMAT - BID DITUTUP";
@@ -47,19 +47,16 @@ def tunjuk_timer(end_time_str, motor_id):
         var m = Math.floor((diff % (1000*60*60)) / (1000*60));
         var s = Math.floor((diff % (1000*60)) / 1000);
         el.innerHTML = d + " Hari : " + String(h).padStart(2,'0') + " Jam : " + String(m).padStart(2,'0') + " Minit : " + String(s).padStart(2,'0') + " Saat";
-        // Kalau tinggal kurang 1 jam, jadi merah kelip
         if (diff < 3600000) {{
             wrap.style.background = "#ff0000";
             wrap.style.color = "white";
-            wrap.style.animation = "blink 1s infinite";
         }}
     }}
-    updateTimer{motor_id}();
-    setInterval(updateTimer{motor_id}, 1000);
+    updateTimer_{motor_id}();
+    setInterval(updateTimer_{motor_id}, 1000);
     </script>
-    <style>@keyframes blink {{ 50% {{ opacity: 0.5; }} }}</style>
-    """, unsafe_allow_html=True)
-    return True
+    """
+    components.html(html_code, height=60)
 
 def dah_tamat(end_time_str):
     if not end_time_str:
