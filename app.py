@@ -5,9 +5,9 @@ from datetime import datetime, timedelta
 import streamlit.components.v1 as components
 import uuid
 
-# ===== SETTING SUPABASE =====
-SUPABASE_URL = "https://xkgncyyaoyjbuogprbpd.supabase.co"
-SUPABASE_KEY = "sb_publishable_6dDokg1l8UI2xdhlHn0fpg_KDxyjxY1"
+# ===== SETTING SUPABASE - YANG BETUL KAU PUNYA =====
+SUPABASE_URL = "https://xiqgjuuphoveldhwbmhr.supabase.co"
+SUPABASE_KEY = "sb_publishable_0FUvZd7_nHu87aI8J7wVOA_8F15IMps"
 supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
 
 # ===== COVER BID MOTOR - DARI GITHUB KAU =====
@@ -18,7 +18,6 @@ def hash_pw(pw):
 
 st.set_page_config(page_title="BID MOTOR", page_icon="🏍️")
 
-# ===== FUNCTION TIMER COUNTDOWN =====
 def tunjuk_timer(end_time_str, motor_id):
     if not end_time_str:
         return
@@ -75,15 +74,11 @@ def sorok_plat(plat):
         return plat
     return plat[:-2] + "XX"
 
-# ===== FUNCTION UPLOAD 3 GAMBAR KE SUPABASE STORAGE =====
 def upload_gambar_motor(files):
     urls = []
     for f in files:
-        # Bagi nama unik supaya tak bertindih
         nama_file = f"{uuid.uuid4()}_{f.name}"
-        # Upload ke bucket motor-images
         supabase.storage.from_("motor-images").upload(nama_file, f.getvalue(), {"content-type": f.type})
-        # Ambil link public
         public_url = supabase.storage.from_("motor-images").get_public_url(nama_file)
         urls.append(public_url)
     return urls
@@ -159,11 +154,8 @@ if menu == "🏍️ Bid Motor":
             st.write(f"📅 {m['tahun']} | 🛣️ {m['mileage']} KM | 📍 {m['lokasi']}")
             st.write(f"📄 Roadtax: {m['roadtax']} | Geran: {m['geran']}")
             st.write(f"📝 {m['penerangan']}")
-            # === PAPAR 3 GAMBAR ===
             if m.get("gambar_url"):
-                # gambar_url sekarang simpan 3 link, dipisah dengan koma
                 list_gambar = m["gambar_url"].split(",") if "," in m["gambar_url"] else [m["gambar_url"]]
-                # Papar dalam 3 column sebelah-sebelah
                 cols = st.columns(len(list_gambar))
                 for i, g in enumerate(list_gambar):
                     with cols[i]:
@@ -222,7 +214,6 @@ elif menu == "➕ Jual Motor Saya":
         lokasi = st.text_input("Lokasi", placeholder="Shah Alam, Selangor")
         harga_mula = st.number_input("Harga Mula Bid (RM)", 500, 50000, 3500)
         penerangan = st.text_area("Penerangan", placeholder="Contoh: Motor jaga elok, servis on time, tayar baru, tak pernah accident...")
-        # === NI YANG BARU - UPLOAD 3 GAMBAR ===
         st.write("📸 Upload Gambar Motor (Max 3 keping - Depan, Tepi, Belakang)")
         gambar_files = st.file_uploader("Pilih 3 Gambar Motor", type=["jpg", "jpeg", "png"], accept_multiple_files=True)
         st.caption("Tips: Gambar 1 = Depan, Gambar 2 = Tepi, Gambar 3 = Belakang / Meter")
@@ -238,7 +229,6 @@ elif menu == "➕ Jual Motor Saya":
             else:
                 with st.spinner("Tengah upload gambar... Tunggu jap..."):
                     urls = upload_gambar_motor(gambar_files)
-                    # Simpan 3 link dalam 1 column, pisah dengan koma
                     gambar_url_gabung = ",".join(urls)
                     end = datetime.now() + timedelta(days=hari)
                     supabase.table("motors").insert({
