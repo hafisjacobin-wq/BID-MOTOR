@@ -5,9 +5,10 @@ from datetime import datetime, timedelta
 import streamlit.components.v1 as components
 import uuid
 
-# ===== SETTING SUPABASE - PROJECT KAU YANG BETUL - ID: xiqgjuuphoveldhwbmhr =====
+# ===== SETTING SUPABASE - PROJECT KAU YANG BETUL =====
+# Project ID: xiqgjuuphoveldhwbmhr
 SUPABASE_URL = "https://xiqgjuuphoveldhwbmhr.supabase.co"
-SUPABASE_KEY = "sb_publishable_0FUvZd7_nHu87aI8J7wVOA_8F15IMps"
+SUPABASE_KEY = "sb_publishable_0FUvZd7_nHu87aI8J7wVOA_8Fl5IMps"
 supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
 
 # ===== COVER BID MOTOR - DARI GITHUB KAU =====
