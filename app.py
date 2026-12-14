@@ -5,19 +5,15 @@ from datetime import datetime, timedelta
 import streamlit.components.v1 as components
 import uuid
 
-# ===== SETTING SUPABASE - PROJECT KAU YANG BETUL =====
-# Project ID: xiqgjuuphoveldhwbmhr
+# ===== SETTING SUPABASE =====
 SUPABASE_URL = "https://xiqgjuuphoveldhwbmhr.supabase.co"
 SUPABASE_KEY = "sb_publishable_0FUvZd7_nHu87aI8J7wVOA_8Fl5IMps"
 supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
 
-# ===== COVER BID MOTOR - DARI GITHUB KAU =====
-COVER_URL = "https://raw.githubusercontent.com/hafisjacobin-wq/BID-MOTOR/main/WhatsApp%20Image%202026-12-13%20at%2014.07.42.jpeg"
-
 def hash_pw(pw):
     return hashlib.sha256(pw.encode()).hexdigest()
 
-st.set_page_config(page_title="BID MOTOR", page_icon="🏍️")
+st.set_page_config(page_title="BID MOTOR")
 
 # ===== FUNCTION TIMER COUNTDOWN =====
 def tunjuk_timer(end_time_str, motor_id):
@@ -30,7 +26,7 @@ def tunjuk_timer(end_time_str, motor_id):
         return
     html_code = f"""
     <div id="wrap-{motor_id}" style="background:#111; color:#00ff00; padding:12px; border-radius:10px; text-align:center; font-size:20px; font-weight:bold; font-family:sans-serif;">
-        ⏰ TINGGAL: <span id="timer-{motor_id}">Loading...</span>
+        TINGGAL: <span id="timer-{motor_id}">Loading...</span>
     </div>
     <script>
     function updateTimer_{motor_id}() {{
@@ -85,6 +81,16 @@ def upload_gambar_motor(files):
         urls.append(public_url)
     return urls
 
+def delete_gambar_dari_storage(gambar_url_str):
+    if not gambar_url_str:
+        return
+    for url in gambar_url_str.split(","):
+        try:
+            fname = url.strip().split("/motor-images/")[-1]
+            supabase.storage.from_("motor-images").remove([fname])
+        except:
+            pass
+
 if "phone" not in st.session_state:
     st.session_state.phone = None
     st.session_state.nama = ""
@@ -92,8 +98,7 @@ if "phone" not in st.session_state:
 
 # ===== LOGIN / DAFTAR =====
 if st.session_state.phone is None:
-    st.image(COVER_URL, use_container_width=True)
-    st.title("🏍️ BID MOTOR MALAYSIA")
+    st.title("BID MOTOR MALAYSIA")
     st.write("Motor secondhand orang biasa, bid macam eBay. Login pakai No Phone je.")
     tab_login, tab_daftar = st.tabs(["Login", "Daftar Baru"])
     with tab_login:
@@ -102,6 +107,9 @@ if st.session_state.phone is None:
         if st.button("LOGIN", use_container_width=True):
             res = supabase.table("users").select("*").eq("phone", phone).execute()
             if res.data and res.data[0]["password"] == hash_pw(pw):
+                if res.data[0].get("is_banned"):
+                    st.error(f"Akaun kau dah kena BAN. Sebab: {res.data[0].get('banned_reason','Langgar rules')}. Contact admin.")
+                    st.stop()
                 st.session_state.phone = phone
                 st.session_state.nama = res.data[0]["nama"]
                 st.session_state.role = res.data[0]["role"]
@@ -129,8 +137,8 @@ if st.session_state.phone is None:
     st.stop()
 
 # ===== SIDEBAR =====
-st.sidebar.write(f"Hi, {st.session_state.nama} 👋")
-st.sidebar.write(f"📱 {st.session_state.phone}")
+st.sidebar.write(f"Hi, {st.session_state.nama}")
+st.sidebar.write(f"{st.session_state.phone}")
 if st.sidebar.button("Logout"):
     st.session_state.phone = None
     st.session_state.nama = ""
@@ -138,14 +146,13 @@ if st.sidebar.button("Logout"):
     st.rerun()
 
 if st.session_state.role == "admin":
-    menu = st.sidebar.selectbox("Menu", ["🏍️ Bid Motor", "➕ Jual Motor Saya", "👑 Admin Panel"])
+    menu = st.sidebar.selectbox("Menu", ["Bid Motor", "Jual Motor Saya", "Admin Panel"])
 else:
-    menu = st.sidebar.selectbox("Menu", ["🏍️ Bid Motor", "➕ Jual Motor Saya"])
+    menu = st.sidebar.selectbox("Menu", ["Bid Motor", "Jual Motor Saya"])
 
 # ===== PAGE 1: BID MOTOR =====
-if menu == "🏍️ Bid Motor":
-    st.image(COVER_URL, use_container_width=True)
-    st.title("🏍️ Motor Tengah Bid")
+if menu == "Bid Motor":
+    st.title("Motor Tengah Bid")
     motors = supabase.table("motors").select("*").eq("status", "live").order("created_at", desc=True).execute().data
     if not motors:
         st.info("Belum ada motor lagi. Kau jadi orang pertama letak motor!")
@@ -153,9 +160,9 @@ if menu == "🏍️ Bid Motor":
         with st.container(border=True):
             plat_papar = sorok_plat(m['plat'])
             st.subheader(f"{m['model']} - {plat_papar}")
-            st.write(f"📅 {m['tahun']} | 🛣️ {m['mileage']} KM | 📍 {m['lokasi']}")
-            st.write(f"📄 Roadtax: {m['roadtax']} | Geran: {m['geran']}")
-            st.write(f"📝 {m['penerangan']}")
+            st.write(f"{m['tahun']} | {m['mileage']} KM | {m['lokasi']}")
+            st.write(f"Roadtax: {m['roadtax']} | Geran: {m['geran']}")
+            st.write(f"{m['penerangan']}")
             if m.get("gambar_url"):
                 list_gambar = m["gambar_url"].split(",") if "," in m["gambar_url"] else [m["gambar_url"]]
                 cols = st.columns(len(list_gambar))
@@ -165,9 +172,9 @@ if menu == "🏍️ Bid Motor":
             tunjuk_timer(m.get("end_time"), m["id"])
             tamat = dah_tamat(m.get("end_time"))
             if tamat:
-                st.error("🔴 BID NI DAH TAMAT")
+                st.error("BID NI DAH TAMAT")
             else:
-                st.markdown(f"### 💰 Harga Sekarang: RM {m['harga_now']}")
+                st.markdown(f"### Harga Sekarang: RM {m['harga_now']}")
             last_bid = supabase.table("bids").select("*").eq("motor_id", m["id"]).order("harga", desc=True).limit(1).execute().data
             pemenang_phone = last_bid[0]['bidder_phone'] if last_bid else None
             if last_bid:
@@ -187,28 +194,28 @@ if menu == "🏍️ Bid Motor":
                         st.success(f"Kau dah bid RM {bid_baru}!")
                         st.rerun()
                 else:
-                    st.button("BID DITUTUP 🔒", key=f"bid_closed_{m['id']}", disabled=True, use_container_width=True)
+                    st.button("BID DITUTUP", key=f"bid_closed_{m['id']}", disabled=True, use_container_width=True)
             with col2:
                 if tamat and pemenang_phone == st.session_state.phone:
                     seller_no = m["seller_phone"]
                     if seller_no.startswith("0"):
                         seller_no = "60" + seller_no[1:]
                     wa_link = f"https://wa.me/{seller_no}?text=Hi, saya PEMENANG bid motor {m['model']} {m['plat']} kat BID MOTOR. Harga menang RM {m['harga_now']}"
-                    st.link_button("WhatsApp Seller - KAU MENANG! 🏆", wa_link, use_container_width=True)
+                    st.link_button("WhatsApp Seller - KAU MENANG!", wa_link, use_container_width=True)
                     st.success(f"Tahniah! Kau menang! No Plat penuh: {m['plat']}")
                 elif tamat:
                     st.info("Bid dah tamat. WhatsApp seller hanya dibuka untuk pemenang.")
                 else:
-                    st.info("🔒 WhatsApp seller akan dibuka untuk pemenang lepas bid tamat. Deal dalam BID MOTOR je, dilarang deal tepi.")
+                    st.info("WhatsApp seller akan dibuka untuk pemenang lepas bid tamat. Deal dalam BID MOTOR je, dilarang deal tepi.")
 
-# ===== PAGE 2: JUAL MOTOR - UPLOAD 3 GAMBAR =====
-elif menu == "➕ Jual Motor Saya":
-    st.title("➕ Letak Motor Kau Untuk Bid")
+# ===== PAGE 2: JUAL MOTOR =====
+elif menu == "Jual Motor Saya":
+    st.title("Letak Motor Kau Untuk Bid")
     st.write("Isi betul-betul. Kalau tipu pasal geran / mileage, admin akan ban.")
     with st.form("jual_motor"):
         model_pilihan = st.selectbox("Model", ["Yamaha Y15ZR", "Yamaha NVX 155", "Honda RSX 150", "Honda Vario 160", "Yamaha LC135", "Lain-lain"])
         model = st.text_input("Taip Model Motor") if model_pilihan == "Lain-lain" else model_pilihan
-        tahun = st.number_input("Tahun", 2015, 2026, 2021)
+        tahun = st.number_input("Tahun Motor", 1980, 2026, 2021)
         plat = st.text_input("No Plat", placeholder="BXX 1234").upper()
         mileage = st.number_input("Mileage (KM)", 0, 200000, 15000)
         roadtax = st.selectbox("Roadtax", ["Hidup", "Mati"])
@@ -216,11 +223,11 @@ elif menu == "➕ Jual Motor Saya":
         lokasi = st.text_input("Lokasi", placeholder="Shah Alam, Selangor")
         harga_mula = st.number_input("Harga Mula Bid (RM)", 500, 50000, 3500)
         penerangan = st.text_area("Penerangan", placeholder="Contoh: Motor jaga elok, servis on time, tayar baru, tak pernah accident...")
-        st.write("📸 Upload Gambar Motor (Max 3 keping - Depan, Tepi, Belakang)")
+        st.write("Upload Gambar Motor (Max 3 keping - Depan, Tepi, Belakang)")
         gambar_files = st.file_uploader("Pilih 3 Gambar Motor", type=["jpg", "jpeg", "png"], accept_multiple_files=True)
         st.caption("Tips: Gambar 1 = Depan, Gambar 2 = Tepi, Gambar 3 = Belakang / Meter")
         hari = st.slider("Berapa hari nak buka bid?", 1, 7, 3)
-        submit = st.form_submit_button("LETAK MOTOR UNTUK BID 🚀", use_container_width=True)
+        submit = st.form_submit_button("LETAK MOTOR UNTUK BID", use_container_width=True)
         if submit:
             if not model or not plat or not lokasi:
                 st.error("Isi Model, No Plat dan Lokasi dulu.")
@@ -254,9 +261,94 @@ elif menu == "➕ Jual Motor Saya":
                 st.balloons()
 
 # ===== PAGE 3: ADMIN =====
-elif menu == "👑 Admin Panel":
-    st.title("👑 Admin Panel - Duit Kau")
-    motors = supabase.table("motors").select("*").execute().data
+elif menu == "Admin Panel":
+    st.title("Admin Panel")
+    motors = supabase.table("motors").select("*").order("created_at", desc=True).execute().data
+    users = supabase.table("users").select("*").execute().data
     st.metric("Jumlah Motor Pernah Diletak", len(motors))
     st.metric("Anggaran Komisyen (RM100 x motor)", f"RM {len(motors) * 100}")
-    st.dataframe(motors)
+
+    tab1, tab2 = st.tabs(["Urus Iklan", "Urus User / Ban"])
+
+    with tab1:
+        st.subheader("Senarai Semua Iklan")
+        if not motors:
+            st.info("Takde iklan lagi.")
+        for m in motors:
+            with st.container(border=True):
+                st.write(f"**{m['model']} - {m['plat']}** | Seller: {m.get('seller_nama')} ({m.get('seller_phone')}) | Status: {m.get('status')} | Harga: RM {m.get('harga_now')}")
+                if m.get("status") == "hidden":
+                    st.warning("Iklan ni tengah DISEMBUNYIKAN - orang tak nampak")
+                if m.get("gambar_url"):
+                    g1 = m["gambar_url"].split(",")[0].strip()
+                    st.image(g1, width=200)
+                c1, c2, c3 = st.columns(3)
+                with c1:
+                    if st.button("Delete Iklan", key=f"del_{m['id']}", use_container_width=True):
+                        supabase.table("bids").delete().eq("motor_id", m["id"]).execute()
+                        delete_gambar_dari_storage(m.get("gambar_url"))
+                        supabase.table("motors").delete().eq("id", m["id"]).execute()
+                        st.success("Iklan dah delete.")
+                        st.rerun()
+                with c2:
+                    if st.button("Delete + Ban Seller", key=f"ban_{m['id']}", type="primary", use_container_width=True):
+                        seller_phone = m.get("seller_phone")
+                        all_m = supabase.table("motors").select("*").eq("seller_phone", seller_phone).execute().data
+                        for mm in all_m:
+                            supabase.table("bids").delete().eq("motor_id", mm["id"]).execute()
+                            delete_gambar_dari_storage(mm.get("gambar_url"))
+                        supabase.table("motors").delete().eq("seller_phone", seller_phone).execute()
+                        supabase.table("users").update({
+                            "is_banned": True,
+                            "banned_reason": f"Iklan {m['model']} {m['plat']} dipadam admin - langgar rules"
+                        }).eq("phone", seller_phone).execute()
+                        st.success(f"Seller {seller_phone} dah kena BAN + semua iklan dia dah delete.")
+                        st.rerun()
+                with c3:
+                    if m.get("status") == "live":
+                        if st.button("Sembunyi", key=f"hide_{m['id']}", use_container_width=True):
+                            supabase.table("motors").update({"status": "hidden"}).eq("id", m["id"]).execute()
+                            st.success("Iklan dah disembunyikan.")
+                            st.rerun()
+                    else:
+                        if st.button("Tunjuk Balik", key=f"show_{m['id']}", use_container_width=True):
+                            supabase.table("motors").update({"status": "live"}).eq("id", m["id"]).execute()
+                            st.success("Iklan dah tunjuk balik.")
+                            st.rerun()
+
+    with tab2:
+        st.subheader("Senarai User")
+        for u in users:
+            if u.get("role") == "admin":
+                continue
+            is_banned = u.get("is_banned", False)
+            status = "BANNED" if is_banned else "Aktif"
+            with st.container(border=True):
+                st.write(f"**{u.get('nama')}** - {u.get('phone')} | {status}")
+                if is_banned:
+                    st.caption(f"Sebab: {u.get('banned_reason')}")
+                c1, c2 = st.columns(2)
+                with c1:
+                    if not is_banned:
+                        reason = st.text_input("Sebab ban", key=f"reason_{u['phone']}", placeholder="Scam / tipu geran / deal tepi")
+                        if st.button("BAN USER", key=f"banuser_{u['phone']}", use_container_width=True):
+                            supabase.table("users").update({
+                                "is_banned": True,
+                                "banned_reason": reason if reason else "Langgar rules"
+                            }).eq("phone", u["phone"]).execute()
+                            supabase.table("motors").delete().eq("seller_phone", u["phone"]).execute()
+                            st.success("User dah kena ban.")
+                            st.rerun()
+                    else:
+                        if st.button("UNBAN USER", key=f"unban_{u['phone']}", use_container_width=True):
+                            supabase.table("users").update({
+                                "is_banned": False,
+                                "banned_reason": ""
+                            }).eq("phone", u["phone"]).execute()
+                            st.success("User dah unban.")
+                            st.rerun()
+                with c2:
+                    if st.button("Delete Semua Iklan User Ni", key=f"deluserads_{u['phone']}", use_container_width=True):
+                        supabase.table("motors").delete().eq("seller_phone", u["phone"]).execute()
+                        st.success("Semua iklan user tu dah delete.")
+                        st.rerun()
