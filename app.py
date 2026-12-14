@@ -10,9 +10,13 @@ SUPABASE_URL = "https://xiqgjuuphoveldhwbmhr.supabase.co"
 SUPABASE_KEY = "sb_publishable_0FUvZd7_nHu87aI8J7wVOA_8Fl5IMps"
 supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
 
+# ===== COVER FB KEKAL - IKON KECIK JE BUANG =====
+COVER_URL = "https://raw.githubusercontent.com/hafisjacobin-wq/BID-MOTOR/main/WhatsApp%20Image%202026-12-13%20at%2014.07.42.jpeg"
+
 def hash_pw(pw):
     return hashlib.sha256(pw.encode()).hexdigest()
 
+# page_icon TAK LETAK - tu yang ikon kecik merah tu hilang
 st.set_page_config(page_title="BID MOTOR")
 
 # ===== FUNCTION TIMER COUNTDOWN =====
@@ -98,6 +102,7 @@ if "phone" not in st.session_state:
 
 # ===== LOGIN / DAFTAR =====
 if st.session_state.phone is None:
+    st.image(COVER_URL, use_container_width=True)
     st.title("BID MOTOR MALAYSIA")
     st.write("Motor secondhand orang biasa, bid macam eBay. Login pakai No Phone je.")
     tab_login, tab_daftar = st.tabs(["Login", "Daftar Baru"])
@@ -152,6 +157,7 @@ else:
 
 # ===== PAGE 1: BID MOTOR =====
 if menu == "Bid Motor":
+    st.image(COVER_URL, use_container_width=True)
     st.title("Motor Tengah Bid")
     motors = supabase.table("motors").select("*").eq("status", "live").order("created_at", desc=True).execute().data
     if not motors:
