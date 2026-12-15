@@ -16,7 +16,6 @@ COVER_URL = "https://raw.githubusercontent.com/hafisjacobin-wq/BID-MOTOR/main/Wh
 def hash_pw(pw):
     return hashlib.sha256(pw.encode()).hexdigest()
 
-# page_icon TAK LETAK - tu yang ikon kecik merah tu hilang
 st.set_page_config(page_title="BID MOTOR")
 
 # ===== FUNCTION TIMER COUNTDOWN =====
@@ -214,7 +213,7 @@ if menu == "Bid Motor":
                 else:
                     st.info("WhatsApp seller akan dibuka untuk pemenang lepas bid tamat. Deal dalam BID MOTOR je, dilarang deal tepi.")
 
-            # ===== BARU: DOWNLOAD GAMBAR + COPY CAPTION UNTUK FB =====
+            # ===== DOWNLOAD GAMBAR + COPY CAPTION UNTUK FB =====
             st.divider()
             st.markdown("**📸 Nak Post Kat FB?**")
             if m.get("gambar_url"):
@@ -316,6 +315,20 @@ elif menu == "Admin Panel":
                 if m.get("gambar_url"):
                     g1 = m["gambar_url"].split(",")[0].strip()
                     st.image(g1, width=200)
+
+                # ===== BARU: BID HISTORY UNTUK ADMIN - NAMPAK NO PHONE BIDDER =====
+                st.markdown("**📋 Bid History (Admin Sahaja):**")
+                try:
+                    bids_admin = supabase.table("bids").select("*").eq("motor_id", m["id"]).order("harga", desc=True).execute().data
+                except:
+                    bids_admin = []
+                if not bids_admin:
+                    st.caption("Belum ada bid lagi.")
+                else:
+                    for b in bids_admin:
+                        st.write(f"- {b.get('bidder_nama','-')} ({b.get('bidder_phone','-')}) - RM {b.get('harga','-')}")
+                st.divider()
+
                 c1, c2, c3 = st.columns(3)
                 with c1:
                     if st.button("Delete Iklan", key=f"del_{m['id']}", use_container_width=True):
