@@ -75,6 +75,16 @@ def sorok_plat(plat):
         return plat
     return plat[:-2] + "XX"
 
+def sorok_nama(nama):
+    if not nama:
+        return "B***"
+    return nama[:2] + "***"
+
+def sorok_phone(phone):
+    if not phone or len(phone) < 4:
+        return "01X-XXXX-XXXX"
+    return "01X-XXXX-" + phone[-4:]
+
 def upload_gambar_motor(files):
     urls = []
     for f in files:
@@ -213,6 +223,27 @@ if menu == "Bid Motor":
                 else:
                     st.info("WhatsApp seller akan dibuka untuk pemenang lepas bid tamat. Deal dalam BID MOTOR je, dilarang deal tepi.")
 
+            # ===== BARU: BID ACTIVITY - BAWAH BUTANG BID, DESIGN CEMAS =====
+            bids_public = supabase.table("bids").select("*").eq("motor_id", m["id"]).order("harga", desc=True).execute().data
+            if bids_public:
+                harga_mula_motor = m.get("harga_mula", m["harga_now"])
+                naik = m["harga_now"] - harga_mula_motor
+                st.markdown(f"""
+                <div style="background:#2b0a0a; border:1px solid #ff3333; padding:12px; border-radius:10px; margin-top:10px;">
+                    <div style="color:#ffcc00; font-weight:bold; font-size:16px;">🔥 {len(bids_public)} ORANG DAH BID! HARGA TENGAH NAIK!</div>
+                    <div style="color:white; font-size:13px;">Harga dah naik RM {naik} dari harga mula RM {harga_mula_motor} - Jangan tunggu, nanti kalah!</div>
+                </div>
+                """, unsafe_allow_html=True)
+                for b in bids_public[:5]:
+                    nama_sorok = sorok_nama(b.get('bidder_nama',''))
+                    phone_sorok = sorok_phone(b.get('bidder_phone',''))
+                    if b == bids_public[0]:
+                        st.markdown(f"🥇 **{nama_sorok} ({phone_sorok})** - **RM {b['harga']}** 🔥 LEADING!")
+                    else:
+                        st.markdown(f"👤 {nama_sorok} ({phone_sorok}) - RM {b['harga']}")
+            else:
+                st.markdown("👀 **Belum ada bid lagi - Kau jadi orang PERTAMA bid, untung!**")
+
             # ===== DOWNLOAD GAMBAR + COPY CAPTION UNTUK FB =====
             st.divider()
             st.markdown("**📸 Nak Post Kat FB?**")
@@ -316,7 +347,7 @@ elif menu == "Admin Panel":
                     g1 = m["gambar_url"].split(",")[0].strip()
                     st.image(g1, width=200)
 
-                # ===== BARU: BID HISTORY UNTUK ADMIN - NAMPAK NO PHONE BIDDER =====
+                # ===== BID HISTORY UNTUK ADMIN - NAMPAK FULL NO PHONE =====
                 st.markdown("**📋 Bid History (Admin Sahaja):**")
                 try:
                     bids_admin = supabase.table("bids").select("*").eq("motor_id", m["id"]).order("harga", desc=True).execute().data
