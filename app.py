@@ -214,6 +214,34 @@ if menu == "Bid Motor":
                 else:
                     st.info("WhatsApp seller akan dibuka untuk pemenang lepas bid tamat. Deal dalam BID MOTOR je, dilarang deal tepi.")
 
+            # ===== BARU: DOWNLOAD GAMBAR + COPY CAPTION UNTUK FB =====
+            st.divider()
+            st.markdown("**📸 Nak Post Kat FB?**")
+            if m.get("gambar_url"):
+                gambar_list = [g.strip() for g in m["gambar_url"].split(",") if g.strip()]
+                g1 = gambar_list[0]
+                st.link_button("📥 Download Gambar Motor Ni", g1, key=f"dl_{m['id']}", use_container_width=True)
+            caption_fb = f"""MOTOR TENGAH BID! 🔥
+
+Model: {m['model']}
+Tahun: {m.get('tahun','-')}
+Mileage: {m.get('mileage','-')} KM
+Lokasi: {m.get('lokasi','Shah Alam, Selangor')}
+Roadtax: {m.get('roadtax','-')} | Geran: {m.get('geran','Ada')}
+
+Harga Sekarang: RM {m['harga_now']}
+Bid Tamat: {m.get('end_time','-')}
+
+Nak bid? Tekan sini:
+https://motor.onrender.com
+
+Deal dalam BID MOTOR je, dilarang deal tepi.
+Pemenang je dapat WhatsApp seller.
+"""
+            st.caption("Tekan icon copy kat kanan bawah caption ni, terus paste kat FB:")
+            st.code(caption_fb, language=None)
+            st.link_button("Share Link Kat Facebook", "https://www.facebook.com/sharer/sharer.php?u=https://motor.onrender.com", key=f"share_{m['id']}", use_container_width=True)
+
 # ===== PAGE 2: JUAL MOTOR =====
 elif menu == "Jual Motor Saya":
     st.title("Letak Motor Kau Untuk Bid")
