@@ -138,7 +138,7 @@ def tunjuk_header_bid():
     .billboard-gerak span {{
         display: inline-block;
         padding-left: 100%;
-        animation: gerak-kiri 18s linear infinite;
+        animation: gerak-kiri 5s linear infinite;
     }}
     </style>
     <div style="text-align:center; margin-top:-10px; margin-bottom:5px;">
