@@ -15,12 +15,19 @@ ADMIN_WA = "60193490003"
 
 st.set_page_config(page_title="BID MOTOR", layout="wide")
 
-# ===== CSS PADAT =====
+# ===== CSS PADAT + BACKGROUND KELABU GELAP =====
 st.markdown("""
 <style>
+.stApp { background-color: #1e1e1e !important; }
 .block-container { padding-top: 1rem !important; padding-bottom: 1rem !important; }
-div[data-testid="stVerticalBlockBorderWrapper"] { padding: 8px 10px !important; margin-bottom: 8px !important; }
-div[data-testid="stVerticalBlockBorderWrapper"] p { margin-bottom: 2px !important; line-height: 1.2 !important; }
+div[data-testid="stVerticalBlockBorderWrapper"] {
+    background-color: #2a2a2a !important;
+    padding: 8px 10px !important;
+    margin-bottom: 8px !important;
+    border: 1px solid #3a3a3a !important;
+    border-radius: 10px !important;
+}
+div[data-testid="stVerticalBlockBorderWrapper"] p { margin-bottom: 2px !important; line-height: 1.2 !important; color: #f0f0f0 !important; }
 div[data-testid="stVerticalBlockBorderWrapper"] h3 { margin-bottom: 2px !important; margin-top: 0px !important; font-size: 18px !important; }
 </style>
 """, unsafe_allow_html=True)
@@ -214,7 +221,7 @@ if st.session_state.role == "admin":
 else:
     menu = st.sidebar.selectbox("Menu", ["Bid Motor", "Jual Motor Saya"])
 
-# ================= PAGE 1: BID MOTOR - GAMBAR KECIK 65px =================
+# ================= PAGE 1: BID MOTOR =================
 if menu == "Bid Motor":
     tunjuk_header_bid()
     motors = supabase.table("motors").select("*").eq("status", "live").order("created_at", desc=True).execute().data
@@ -228,7 +235,6 @@ if menu == "Bid Motor":
             with col_kiri:
                 if m.get("gambar_url"):
                     list_gambar = [g.strip() for g in m["gambar_url"].split(",") if g.strip()]
-                    # GAMBAR KECIK 65px PAKAI HTML - CONFIRM KECIK, TAK BESAR BALIK
                     gambar_html = "".join([f'<img src="{g}" style="width:65px; height:65px; object-fit:cover; border-radius:8px; margin-right:4px;">' for g in list_gambar])
                     st.markdown(f'<div style="display:flex;">{gambar_html}</div>', unsafe_allow_html=True)
                     st.caption(f"📸 {len(list_gambar)} gambar - klik bawah untuk besar")
