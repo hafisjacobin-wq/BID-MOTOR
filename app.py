@@ -14,6 +14,16 @@ COVER_URL = "https://raw.githubusercontent.com/hafisjacobin-wq/BID-MOTOR/main/Wh
 
 st.set_page_config(page_title="BID MOTOR", layout="wide")
 
+# ===== CSS PADAT - BUANG RUANG KOSONG =====
+st.markdown("""
+<style>
+.block-container { padding-top: 1rem !important; padding-bottom: 1rem !important; }
+div[data-testid="stVerticalBlockBorderWrapper"] { padding: 8px 10px !important; margin-bottom: 8px !important; }
+div[data-testid="stVerticalBlockBorderWrapper"] p { margin-bottom: 2px !important; line-height: 1.2 !important; }
+div[data-testid="stVerticalBlockBorderWrapper"] h3 { margin-bottom: 2px !important; margin-top: 0px !important; font-size: 18px !important; }
+</style>
+""", unsafe_allow_html=True)
+
 # ================= FUNCTION ASAS =================
 def hash_pw(pw):
     return hashlib.sha256(pw.encode()).hexdigest()
@@ -58,7 +68,7 @@ def tunjuk_timer(end_time_str, motor_id):
     except:
         return
     html_code = f"""
-    <div id="wrap-{motor_id}" style="background:#111; color:#00ff00; padding:12px; border-radius:10px; text-align:center; font-size:20px; font-weight:bold; font-family:sans-serif;">
+    <div id="wrap-{motor_id}" style="background:#111; color:#00ff00; padding:6px; border-radius:8px; text-align:center; font-size:14px; font-weight:bold; font-family:sans-serif;">
         TINGGAL: <span id="timer-{motor_id}">Loading...</span>
     </div>
     <script>
@@ -70,7 +80,7 @@ def tunjuk_timer(end_time_str, motor_id):
         var wrap = document.getElementById("wrap-{motor_id}");
         if (!el) return;
         if (diff <= 0) {{
-            el.innerHTML = "TAMAT - BID DITUTUP";
+            el.innerHTML = "TAMAT";
             wrap.style.background = "#ff0000";
             wrap.style.color = "white";
             return;
@@ -79,7 +89,7 @@ def tunjuk_timer(end_time_str, motor_id):
         var h = Math.floor((diff % (1000*60*60*24)) / (1000*60*60));
         var m = Math.floor((diff % (1000*60*60)) / (1000*60));
         var s = Math.floor((diff % (1000*60)) / 1000);
-        el.innerHTML = d + " Hari : " + String(h).padStart(2,'0') + " Jam : " + String(m).padStart(2,'0') + " Minit : " + String(s).padStart(2,'0') + " Saat";
+        el.innerHTML = d + "H : " + String(h).padStart(2,'0') + "J : " + String(m).padStart(2,'0') + "M : " + String(s).padStart(2,'0') + "S";
         if (diff < 3600000) {{
             wrap.style.background = "#ff0000";
             wrap.style.color = "white";
@@ -89,7 +99,7 @@ def tunjuk_timer(end_time_str, motor_id):
     setInterval(updateTimer_{motor_id}, 1000);
     </script>
     """
-    components.html(html_code, height=60)
+    components.html(html_code, height=38)
 
 def upload_gambar_motor(files):
     urls = []
@@ -121,31 +131,20 @@ def tunjuk_header_bid():
         100% {{ transform: translateX(-100%); }}
     }}
     .billboard-gerak {{
-        overflow: hidden;
-        white-space: nowrap;
+        overflow: hidden; white-space: nowrap;
         background: linear-gradient(90deg, #ffcc00, #ff9900);
-        color: #111;
-        padding: 10px 0px;
-        border-radius: 10px;
-        font-family: 'Poppins', sans-serif;
-        font-weight: 700;
-        font-size: 17px;
-        margin-top: 5px;
-        margin-bottom: 15px;
-        box-shadow: 0px 4px 10px rgba(0,0,0,0.3);
+        color: #111; padding: 8px 0px; border-radius: 8px;
+        font-family: 'Poppins', sans-serif; font-weight: 700; font-size: 15px;
+        margin-top: 5px; margin-bottom: 10px;
     }}
-    .billboard-gerak span {{
-        display: inline-block;
-        padding-left: 100%;
-        animation: gerak-kiri 10s linear infinite;
-    }}
+    .billboard-gerak span {{ display: inline-block; padding-left: 100%; animation: gerak-kiri 10s linear infinite; }}
     </style>
-    <div style="text-align:center; margin-top:-10px; margin-bottom:5px;">
-        <span style="font-family:'Bebas Neue', sans-serif; font-size:52px; letter-spacing:3px; color:#fff; text-shadow: 2px 2px 0px #ff0000, 4px 4px 8px rgba(0,0,0,0.6);">MOTOR TENGAH BID</span>
-        <div style="font-family:'Poppins', sans-serif; font-size:13px; letter-spacing:5px; color:#ffcc00; margin-top:-8px;">🔥 BID • MENANG • BAWA BALIK 🔥</div>
+    <div style="text-align:center; margin-top:-10px; margin-bottom:2px;">
+        <span style="font-family:'Bebas Neue', sans-serif; font-size:46px; letter-spacing:3px; color:#fff; text-shadow: 2px 2px 0px #ff0000, 4px 4px 8px rgba(0,0,0,0.6);">MOTOR TENGAH BID</span>
+        <div style="font-family:'Poppins', sans-serif; font-size:12px; letter-spacing:5px; color:#ffcc00; margin-top:-8px;">🔥 BID • MENANG • BAWA BALIK 🔥</div>
     </div>
     <div class="billboard-gerak">
-        <span>🏍️ DAH {jumlah_terjual} UNIT MOTOR TERJUAL MELALUI BID MOTOR! &nbsp; • &nbsp; 🔥 HARI-HARI ADA YANG MENANG! &nbsp; • &nbsp; 🏍️ DAH {jumlah_terjual} UNIT MOTOR TERJUAL! &nbsp; • &nbsp; JANGAN TUNGGU SAMPAI HABIS! &nbsp; • &nbsp;</span>
+        <span>🏍️ DAH {jumlah_terjual} UNIT MOTOR TERJUAL! &nbsp; • &nbsp; 🔥 HARI-HARI ADA YANG MENANG! &nbsp; • &nbsp; 🏍️ DAH {jumlah_terjual} UNIT MOTOR TERJUAL! &nbsp; • &nbsp; JANGAN TUNGGU SAMPAI HABIS! &nbsp; • &nbsp;</span>
     </div>
     """, unsafe_allow_html=True)
 
@@ -205,7 +204,7 @@ if st.session_state.role == "admin":
 else:
     menu = st.sidebar.selectbox("Menu", ["Bid Motor", "Jual Motor Saya"])
 
-# ================= PAGE 1: BID MOTOR - STYLE MUDAH.MY =================
+# ================= PAGE 1: BID MOTOR - PADAT SEPARUH =================
 if menu == "Bid Motor":
     tunjuk_header_bid()
     motors = supabase.table("motors").select("*").eq("status", "live").order("created_at", desc=True).execute().data
@@ -214,35 +213,33 @@ if menu == "Bid Motor":
 
     for m in motors:
         with st.container(border=True):
-            # --- LAYOUT MACAM MUDAH: KIRI GAMBAR KECIK, KANAN DETAIL ---
-            col_kiri, col_kanan = st.columns([1, 2])
+            # KIRI KECIK SEPARUH - 1 bahagian gambar, 3 bahagian detail
+            col_kiri, col_kanan = st.columns([1, 3])
 
             with col_kiri:
                 if m.get("gambar_url"):
                     list_gambar = [g.strip() for g in m["gambar_url"].split(",") if g.strip()]
-                    # Gambar utama kecik je - macam thumbnail Mudah
-                    st.image(list_gambar[0], use_container_width=True)
-                    # Kalau ada 2-3 gambar, tunjuk thumbnail kecik bawah dia
+                    # Gambar utama kecik je - 140px je
+                    st.image(list_gambar[0], width=140)
+                    # Thumbnail bawah lagi kecik - 65px je, tak ulang gambar pertama
                     if len(list_gambar) > 1:
-                        cols_thumb = st.columns(len(list_gambar))
-                        for i, g in enumerate(list_gambar):
-                            with cols_thumb[i]:
-                                st.image(g, use_container_width=True)
-                    st.caption(f"📸 {len(list_gambar)} gambar")
+                        cols_thumb = st.columns(len(list_gambar)-1)
+                        for idx, g in enumerate(list_gambar[1:]):
+                            with cols_thumb[idx]:
+                                st.image(g, width=65)
                 else:
                     st.info("Tiada gambar")
 
             with col_kanan:
-                st.subheader(f"{m['model']} - {sorok_plat(m['plat'])}")
-                st.write(f"{m['tahun']} | {m['mileage']} KM | {m['lokasi']}")
-                st.write(f"Roadtax: {m['roadtax']} | Geran: {m['geran']}")
-                st.write(f"{m['penerangan']}")
+                st.markdown(f"**{m['model']} - {sorok_plat(m['plat'])}**")
+                st.caption(f"{m['tahun']} | {m['mileage']} KM | {m['lokasi']} | Roadtax: {m['roadtax']} | Geran: {m['geran']}")
+                st.caption(f"{m['penerangan']}")
                 tunjuk_timer(m.get("end_time"), m["id"])
                 tamat = dah_tamat(m.get("end_time"))
                 if tamat:
                     st.error("BID NI DAH TAMAT")
                 else:
-                    st.markdown(f"### Harga Sekarang: RM {m['harga_now']}")
+                    st.markdown(f"**Harga Sekarang: RM {m['harga_now']}**")
 
                 last_bid = supabase.table("bids").select("*").eq("motor_id", m["id"]).order("harga", desc=True).limit(1).execute().data
                 pemenang_phone = last_bid[0]['bidder_phone'] if last_bid else None
@@ -253,7 +250,7 @@ if menu == "Bid Motor":
                 with col1:
                     if not tamat:
                         bid_baru = m["harga_now"] + 100
-                        if st.button(f"BID RM {bid_baru} (+RM100)", key=f"bid_{m['id']}", use_container_width=True):
+                        if st.button(f"BID RM {bid_baru}", key=f"bid_{m['id']}", use_container_width=True):
                             supabase.table("bids").insert({"motor_id": m["id"], "bidder_phone": st.session_state.phone, "bidder_nama": st.session_state.nama, "harga": bid_baru}).execute()
                             supabase.table("motors").update({"harga_now": bid_baru}).eq("id", m["id"]).execute()
                             st.success(f"Kau dah bid RM {bid_baru}!")
@@ -269,65 +266,43 @@ if menu == "Bid Motor":
                         st.link_button("WhatsApp Seller - KAU MENANG!", wa_link, use_container_width=True)
                         st.success(f"Tahniah! Kau menang! No Plat penuh: {m['plat']}")
                     elif tamat:
-                        st.info("Bid dah tamat. WhatsApp seller hanya dibuka untuk pemenang.")
+                        st.caption("Bid dah tamat. WhatsApp untuk pemenang sahaja.")
                     else:
-                        st.info("WhatsApp seller akan dibuka untuk pemenang lepas bid tamat.")
+                        st.caption("WhatsApp dibuka untuk pemenang lepas bid tamat.")
 
-            # --- KLIK BARU JADI BESAR - MACAM MUDAH ---
+            # Klik baru besar
             if m.get("gambar_url"):
-                with st.expander(f"🔍 Klik Untuk Tengok Gambar Besar - {m['model']}"):
-                    list_gambar_big = [g.strip() for g in m["gambar_url"].split(",") if g.strip()]
-                    for g in list_gambar_big:
+                with st.expander(f"🔍 Gambar Besar - {m['model']}"):
+                    for g in [x.strip() for x in m["gambar_url"].split(",") if x.strip()]:
                         st.image(g, use_container_width=True)
-                    st.caption("Tekan gambar tu untuk zoom lagi besar.")
 
-            # Bid Activity
+            # Bid Activity - padat
             bids_public = supabase.table("bids").select("*").eq("motor_id", m["id"]).order("harga", desc=True).execute().data
             if bids_public:
                 harga_mula_motor = m.get("harga_mula", m["harga_now"])
                 naik = m["harga_now"] - harga_mula_motor
-                st.markdown(f"""
-                <div style="background:#2b0a0a; border:1px solid #ff3333; padding:12px; border-radius:10px; margin-top:10px;">
-                    <div style="color:#ffcc00; font-weight:bold; font-size:16px;">🔥 {len(bids_public)} ORANG DAH BID! HARGA TENGAH NAIK!</div>
-                    <div style="color:white; font-size:13px;">Harga dah naik RM {naik} dari harga mula RM {harga_mula_motor} - Jangan tunggu, nanti kalah!</div>
-                </div>
-                """, unsafe_allow_html=True)
-                for b in bids_public[:5]:
+                st.markdown(f"""<div style="background:#2b0a0a; border:1px solid #ff3333; padding:8px; border-radius:8px; margin-top:6px; font-size:13px;"><span style="color:#ffcc00; font-weight:bold;">🔥 {len(bids_public)} ORANG DAH BID! NAIK RM {naik}</span> <span style="color:white;">dari RM {harga_mula_motor}</span></div>""", unsafe_allow_html=True)
+                for b in bids_public[:3]:
                     nama_sorok = sorok_nama(b.get('bidder_nama',''))
                     phone_sorok = sorok_phone(b.get('bidder_phone',''))
                     if b == bids_public[0]:
-                        st.markdown(f"🥇 **{nama_sorok} ({phone_sorok})** - **RM {b['harga']}** 🔥 LEADING!")
+                        st.caption(f"🥇 {nama_sorok} ({phone_sorok}) - RM {b['harga']} 🔥")
                     else:
-                        st.markdown(f"👤 {nama_sorok} ({phone_sorok}) - RM {b['harga']}")
+                        st.caption(f"👤 {nama_sorok} ({phone_sorok}) - RM {b['harga']}")
             else:
-                st.markdown("👀 **Belum ada bid lagi - Kau jadi orang PERTAMA bid, untung!**")
+                st.caption("👀 Belum ada bid lagi - Kau jadi PERTAMA!")
 
-            # Share FB
+            # Share FB - padat
             st.divider()
-            st.markdown("**📸 Nak Post Kat FB?**")
             if m.get("gambar_url"):
                 g1 = [g.strip() for g in m["gambar_url"].split(",") if g.strip()][0]
-                st.link_button("📥 Download Gambar Motor Ni", g1, key=f"dl_{m['id']}", use_container_width=True)
+                st.link_button("📥 Download Gambar | 📸 Post Kat FB", g1, key=f"dl_{m['id']}", use_container_width=True)
             caption_fb = f"""MOTOR TENGAH BID! 🔥
-
-Model: {m['model']}
-Tahun: {m.get('tahun','-')}
-Mileage: {m.get('mileage','-')} KM
-Lokasi: {m.get('lokasi','Shah Alam, Selangor')}
-Roadtax: {m.get('roadtax','-')} | Geran: {m.get('geran','Ada')}
-
-Harga Sekarang: RM {m['harga_now']}
-Bid Tamat: {m.get('end_time','-')}
-
-Nak bid? Tekan sini:
-https://bid-motor.onrender.com/
-
-Deal dalam BID MOTOR je, dilarang deal tepi.
-Pemenang je dapat WhatsApp seller.
+Model: {m['model']} | Tahun: {m.get('tahun','-')} | Mileage: {m.get('mileage','-')} KM | Lokasi: {m.get('lokasi','Shah Alam, Selangor')}
+Harga Sekarang: RM {m['harga_now']} | Bid Tamat: {m.get('end_time','-')}
+Nak bid? https://bid-motor.onrender.com/
 """
-            st.caption("Tekan icon copy kat kanan bawah caption ni, terus paste kat FB:")
             st.code(caption_fb, language=None)
-            st.link_button("Share Link Kat Facebook", "https://www.facebook.com/sharer/sharer.php?u=https://bid-motor.onrender.com/", key=f"share_{m['id']}", use_container_width=True)
 
 # ================= PAGE 2: JUAL MOTOR =================
 elif menu == "Jual Motor Saya":
