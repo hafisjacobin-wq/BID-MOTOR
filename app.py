@@ -260,7 +260,6 @@ if menu == "Join Bid":
             with col_kanan:
                 kategori_papar = m.get("kategori", "Motor")
                 badge_verified = " ✅ Verified" if verified_map.get(m.get("seller_phone"), False) else ""
-                # Kalau Motor tunjuk plat, kalau accessories tunjuk model je
                 if kategori_papar == "Motor":
                     st.markdown(f"**{m['model']} - {sorok_plat(m['plat'])}**")
                     st.caption(f"📦 Kategori: {kategori_papar} | Seller: {m.get('seller_nama','-')}{badge_verified}")
@@ -338,9 +337,9 @@ Nak bid? https://bid-motor.onrender.com/
 elif menu == "Listing My Bid":
     st.title("Listing My Bid")
     st.write("Isi betul-betul. Kalau tipu pasal geran / mileage, admin akan ban.")
+    # --- FIX: Kategori kat LUAR form, baru dia refresh terus bila tukar ---
+    kategori = st.selectbox("Kategori Bid", ["Motor", "Helmet", "Riding Jacket", "Shoes", "Gloves", "Riding Pants", "Lain-lain Accessories"], key="kategori_listing")
     with st.form("jual_motor"):
-        kategori = st.selectbox("Kategori Bid", ["Motor", "Helmet", "Riding Jacket", "Shoes", "Gloves", "Riding Pants", "Lain-lain Accessories"])
-        # --- Kalau Motor, tunjuk semua. Kalau accessories, tunjuk Model je ---
         if kategori == "Motor":
             model_pilihan = st.selectbox("Model", ["Yamaha Y15ZR", "Yamaha NVX 155", "Honda RSX 150", "Honda Vario 160", "Yamaha LC135", "Lain-lain"])
             model = st.text_input("Taip Model Motor") if model_pilihan == "Lain-lain" else model_pilihan
@@ -371,7 +370,6 @@ elif menu == "Listing My Bid":
         gambar_files = st.file_uploader(label_upload, type=["jpg", "jpeg", "png"], accept_multiple_files=True)
         st.caption(tips_gambar)
         hari = st.slider("Berapa hari nak buka bid?", 1, 7, 3)
-        # Button ikut kategori
         btn_label = "LETAK MOTOR UNTUK BID" if kategori == "Motor" else "LETAK UNTUK BID"
         submit = st.form_submit_button(btn_label, use_container_width=True)
         if submit:
