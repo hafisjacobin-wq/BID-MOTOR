@@ -217,12 +217,12 @@ if st.sidebar.button("Logout"):
     st.rerun()
 
 if st.session_state.role == "admin":
-    menu = st.sidebar.selectbox("Menu", ["Bid Motor", "Jual Motor Saya", "Admin Panel"])
+    menu = st.sidebar.selectbox("Menu", ["Join Bid", "Listing My Bid", "Admin Panel"])
 else:
-    menu = st.sidebar.selectbox("Menu", ["Bid Motor", "Jual Motor Saya"])
+    menu = st.sidebar.selectbox("Menu", ["Join Bid", "Listing My Bid"])
 
-# ================= PAGE 1: BID MOTOR =================
-if menu == "Bid Motor":
+# ================= PAGE 1: JOIN BID =================
+if menu == "Join Bid":
     tunjuk_header_bid()
     kategori_filter = st.selectbox("Kategori Bid", ["Semua", "Motor", "Helmet", "Riding Jacket", "Shoes", "Gloves", "Riding Pants", "Lain-lain Accessories"])
     query_motors = supabase.table("motors").select("*").eq("status", "live")
@@ -328,9 +328,9 @@ Nak bid? https://bid-motor.onrender.com/
 """
             st.code(caption_fb, language=None)
 
-# ================= PAGE 2: JUAL MOTOR =================
-elif menu == "Jual Motor Saya":
-    st.title("Letak Motor Kau Untuk Bid")
+# ================= PAGE 2: LISTING MY BID =================
+elif menu == "Listing My Bid":
+    st.title("Listing My Bid")
     st.write("Isi betul-betul. Kalau tipu pasal geran / mileage, admin akan ban.")
     with st.form("jual_motor"):
         kategori = st.selectbox("Kategori Bid", ["Motor", "Helmet", "Riding Jacket", "Shoes", "Gloves", "Riding Pants", "Lain-lain Accessories"])
