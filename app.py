@@ -165,11 +165,32 @@ def tunjuk_header_bid():
     <a class="contact-admin" href="https://wa.me/{ADMIN_WA}?text=Hi%20Admin%20BID%20MOTOR%2C%20saya%20nak%20tanya%20pasal%20motor" target="_blank">💬 CONTACT ADMIN</a>
     """, unsafe_allow_html=True)
 
-# ================= SESSION =================
+# ================= SESSION - KEKAL LAMA, TAK AUTO LOGOUT =================
 if "phone" not in st.session_state:
     st.session_state.phone = None
     st.session_state.nama = ""
     st.session_state.role = "user"
+
+# Kalau refresh, login balik auto dari link - tak payah login semula
+if st.session_state.phone is None:
+    try:
+        qp = st.query_params
+        phone_simpan = qp.get("phone", None)
+        if phone_simpan:
+            res_auto = supabase.table("users").select("*").eq("phone", phone_simpan).execute()
+            if res_auto.data:
+                st.session_state.phone = phone_simpan
+                st.session_state.nama = res_auto.data[0]["nama"]
+                st.session_state.role = res_auto.data[0]["role"]
+    except:
+        pass
+
+# Keep-alive - elak Render tidur
+components.html("""
+<script>
+setInterval(function(){ fetch(window.location.href, {method:'HEAD'}); }, 240000);
+</script>
+""", height=0)
 
 # ================= LOGIN / DAFTAR =================
 if st.session_state.phone is None:
@@ -189,6 +210,7 @@ if st.session_state.phone is None:
                 st.session_state.phone = phone
                 st.session_state.nama = res.data[0]["nama"]
                 st.session_state.role = res.data[0]["role"]
+                st.query_params["phone"] = phone
                 st.rerun()
             else:
                 st.error("No phone atau password salah.")
@@ -211,6 +233,7 @@ if st.session_state.phone is None:
 st.sidebar.write(f"Hi, {st.session_state.nama}")
 st.sidebar.write(f"{st.session_state.phone}")
 if st.sidebar.button("Logout"):
+    st.query_params.clear()
     st.session_state.phone = None
     st.session_state.nama = ""
     st.session_state.role = "user"
@@ -337,7 +360,6 @@ Nak bid? https://bid-motor.onrender.com/
 elif menu == "Listing My Bid":
     st.title("Listing My Bid")
     st.write("Isi betul-betul. Kalau tipu pasal geran / mileage, admin akan ban.")
-    # --- FIX: Kategori kat LUAR form, baru dia refresh terus bila tukar ---
     kategori = st.selectbox("Kategori Bid", ["Motor", "Helmet", "Riding Jacket", "Shoes", "Gloves", "Riding Pants", "Lain-lain Accessories"], key="kategori_listing")
     with st.form("jual_motor"):
         if kategori == "Motor":
