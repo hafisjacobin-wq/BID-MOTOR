@@ -224,9 +224,21 @@ else:
 # ================= PAGE 1: BID MOTOR =================
 if menu == "Bid Motor":
     tunjuk_header_bid()
-    motors = supabase.table("motors").select("*").eq("status", "live").order("created_at", desc=True).execute().data
+    # --- TAMBAH: Filter Kategori Bid ---
+    kategori_filter = st.selectbox("Kategori Bid", ["Semua", "Motor", "Helmet", "Riding Jacket", "Shoes", "Gloves", "Riding Pants", "Lain-lain Accessories"])
+    query_motors = supabase.table("motors").select("*").eq("status", "live")
+    if kategori_filter != "Semua":
+        query_motors = query_motors.eq("kategori", kategori_filter)
+    motors = query_motors.order("created_at", desc=True).execute().data
     if not motors:
         st.info("Belum ada motor lagi. Kau jadi orang pertama letak motor!")
+
+    # --- TAMBAH: Map verified seller untuk paparan badge ---
+    try:
+        users_all = supabase.table("users").select("phone,is_verified").execute().data
+        verified_map = {u["phone"]: bool(u.get("is_verified", False)) for u in users_all}
+    except:
+        verified_map = {}
 
     for m in motors:
         with st.container(border=True):
@@ -242,7 +254,11 @@ if menu == "Bid Motor":
                     st.info("Tiada gambar")
 
             with col_kanan:
+                # --- TAMBAH: Papar Kategori + Verified Seller ---
+                kategori_papar = m.get("kategori", "Motor")
+                badge_verified = " ✅ Verified" if verified_map.get(m.get("seller_phone"), False) else ""
                 st.markdown(f"**{m['model']} - {sorok_plat(m['plat'])}**")
+                st.caption(f"📦 Kategori: {kategori_papar} | Seller: {m.get('seller_nama','-')}{badge_verified}")
                 st.caption(f"{m['tahun']} | {m['mileage']} KM | {m['lokasi']} | Roadtax: {m['roadtax']} | Geran: {m['geran']}")
                 st.caption(f"{m['penerangan']}")
                 tunjuk_timer(m.get("end_time"), m["id"])
@@ -314,6 +330,8 @@ elif menu == "Jual Motor Saya":
     st.title("Letak Motor Kau Untuk Bid")
     st.write("Isi betul-betul. Kalau tipu pasal geran / mileage, admin akan ban.")
     with st.form("jual_motor"):
+        # --- TAMBAH: Kategori Bid ---
+        kategori = st.selectbox("Kategori Bid", ["Motor", "Helmet", "Riding Jacket", "Shoes", "Gloves", "Riding Pants", "Lain-lain Accessories"])
         model_pilihan = st.selectbox("Model", ["Yamaha Y15ZR", "Yamaha NVX 155", "Honda RSX 150", "Honda Vario 160", "Yamaha LC135", "Lain-lain"])
         model = st.text_input("Taip Model Motor") if model_pilihan == "Lain-lain" else model_pilihan
         tahun = st.number_input("Tahun Motor", 1980, 2026, 2021)
@@ -345,7 +363,8 @@ elif menu == "Jual Motor Saya":
                         "seller_phone": st.session_state.phone, "seller_nama": st.session_state.nama, "model": model,
                         "tahun": tahun, "plat": plat, "mileage": mileage, "roadtax": roadtax, "geran": geran,
                         "lokasi": lokasi, "harga_mula": harga_mula, "harga_now": harga_mula, "penerangan": penerangan,
-                        "gambar_url": gambar_url_gabung, "status": "live", "end_time": end.isoformat()
+                        "gambar_url": gambar_url_gabung, "status": "live", "end_time": end.isoformat(),
+                        "kategori": kategori
                     }).execute()
                 st.success("Motor kau dah naik! Orang dah boleh bid sekarang.")
                 st.balloons()
@@ -364,7 +383,7 @@ elif menu == "Admin Panel":
             st.info("Takde iklan lagi.")
         for m in motors:
             with st.container(border=True):
-                st.write(f"**{m['model']} - {m['plat']}** | Seller: {m.get('seller_nama')} ({m.get('seller_phone')}) | Status: {m.get('status')} | Harga: RM {m.get('harga_now')}")
+                st.write(f"**{m['model']} - {m['plat']}** | Seller: {m.get('seller_nama')} ({m.get('seller_phone')}) | Status: {m.get('status')} | Harga: RM {m.get('harga_now')} | Kategori: {m.get('kategori','Motor')}")
                 if m.get("status") == "hidden":
                     st.warning("Iklan ni tengah DISEMBUNYIKAN - orang tak nampak")
                 if m.get("gambar_url"):
@@ -422,3 +441,10 @@ elif menu == "Admin Panel":
                 st.write(f"**{u.get('nama')}** - {u.get('phone')} | {status}")
                 if is_banned:
                     st.caption(f"Sebab: {u.get('banned_reason')}")
+                # --- TAMBAH: Tick Verified sahaja ---
+                is_verified_now = bool(u.get("is_verified", False))
+                tick_verified = st.checkbox("✅ Verified", value=is_verified_now, key=f"verified_{u.get('phone')}")
+                if tick_verified != is_verified_now:
+                    supabase.table("users").update({"is_verified": tick_verified}).eq("phone", u.get("phone")).execute()
+                    st.success(f"{'Dah Verified ✅' if tick_verified else 'Verified dibuang'} - {u.get('nama')}")
+                    st.rerun()
