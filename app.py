@@ -224,16 +224,20 @@ else:
 # ================= PAGE 1: BID MOTOR =================
 if menu == "Bid Motor":
     tunjuk_header_bid()
-    # --- TAMBAH: Filter Kategori Bid ---
     kategori_filter = st.selectbox("Kategori Bid", ["Semua", "Motor", "Helmet", "Riding Jacket", "Shoes", "Gloves", "Riding Pants", "Lain-lain Accessories"])
     query_motors = supabase.table("motors").select("*").eq("status", "live")
     if kategori_filter != "Semua":
         query_motors = query_motors.eq("kategori", kategori_filter)
     motors = query_motors.order("created_at", desc=True).execute().data
     if not motors:
-        st.info("Belum ada motor lagi. Kau jadi orang pertama letak motor!")
+        if kategori_filter == "Semua":
+            st.info("Belum ada barang lagi. Kau jadi orang pertama letak barang!")
+        elif kategori_filter == "Motor":
+            st.info("Belum ada motor lagi. Kau jadi orang pertama letak motor!")
+        else:
+            nama_kategori = kategori_filter.lower()
+            st.info(f"Belum ada {nama_kategori} lagi. Kau jadi orang pertama letak {nama_kategori}!")
 
-    # --- TAMBAH: Map verified seller untuk paparan badge ---
     try:
         users_all = supabase.table("users").select("phone,is_verified").execute().data
         verified_map = {u["phone"]: bool(u.get("is_verified", False)) for u in users_all}
@@ -254,7 +258,6 @@ if menu == "Bid Motor":
                     st.info("Tiada gambar")
 
             with col_kanan:
-                # --- TAMBAH: Papar Kategori + Verified Seller ---
                 kategori_papar = m.get("kategori", "Motor")
                 badge_verified = " ✅ Verified" if verified_map.get(m.get("seller_phone"), False) else ""
                 st.markdown(f"**{m['model']} - {sorok_plat(m['plat'])}**")
@@ -330,7 +333,6 @@ elif menu == "Jual Motor Saya":
     st.title("Letak Motor Kau Untuk Bid")
     st.write("Isi betul-betul. Kalau tipu pasal geran / mileage, admin akan ban.")
     with st.form("jual_motor"):
-        # --- TAMBAH: Kategori Bid ---
         kategori = st.selectbox("Kategori Bid", ["Motor", "Helmet", "Riding Jacket", "Shoes", "Gloves", "Riding Pants", "Lain-lain Accessories"])
         model_pilihan = st.selectbox("Model", ["Yamaha Y15ZR", "Yamaha NVX 155", "Honda RSX 150", "Honda Vario 160", "Yamaha LC135", "Lain-lain"])
         model = st.text_input("Taip Model Motor") if model_pilihan == "Lain-lain" else model_pilihan
@@ -441,7 +443,6 @@ elif menu == "Admin Panel":
                 st.write(f"**{u.get('nama')}** - {u.get('phone')} | {status}")
                 if is_banned:
                     st.caption(f"Sebab: {u.get('banned_reason')}")
-                # --- TAMBAH: Tick Verified sahaja ---
                 is_verified_now = bool(u.get("is_verified", False))
                 tick_verified = st.checkbox("✅ Verified", value=is_verified_now, key=f"verified_{u.get('phone')}")
                 if tick_verified != is_verified_now:
