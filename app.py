@@ -260,9 +260,15 @@ if menu == "Join Bid":
             with col_kanan:
                 kategori_papar = m.get("kategori", "Motor")
                 badge_verified = " ✅ Verified" if verified_map.get(m.get("seller_phone"), False) else ""
-                st.markdown(f"**{m['model']} - {sorok_plat(m['plat'])}**")
-                st.caption(f"📦 Kategori: {kategori_papar} | Seller: {m.get('seller_nama','-')}{badge_verified}")
-                st.caption(f"{m['tahun']} | {m['mileage']} KM | {m['lokasi']} | Roadtax: {m['roadtax']} | Geran: {m['geran']}")
+                # Kalau Motor tunjuk plat, kalau accessories tunjuk model je
+                if kategori_papar == "Motor":
+                    st.markdown(f"**{m['model']} - {sorok_plat(m['plat'])}**")
+                    st.caption(f"📦 Kategori: {kategori_papar} | Seller: {m.get('seller_nama','-')}{badge_verified}")
+                    st.caption(f"{m['tahun']} | {m['mileage']} KM | {m['lokasi']} | Roadtax: {m['roadtax']} | Geran: {m['geran']}")
+                else:
+                    st.markdown(f"**{m['model']}**")
+                    st.caption(f"📦 Kategori: {kategori_papar} | Seller: {m.get('seller_nama','-')}{badge_verified}")
+                    st.caption(f"{m['lokasi']}")
                 st.caption(f"{m['penerangan']}")
                 tunjuk_timer(m.get("end_time"), m["id"])
                 tamat = dah_tamat(m.get("end_time"))
@@ -334,25 +340,50 @@ elif menu == "Listing My Bid":
     st.write("Isi betul-betul. Kalau tipu pasal geran / mileage, admin akan ban.")
     with st.form("jual_motor"):
         kategori = st.selectbox("Kategori Bid", ["Motor", "Helmet", "Riding Jacket", "Shoes", "Gloves", "Riding Pants", "Lain-lain Accessories"])
-        model_pilihan = st.selectbox("Model", ["Yamaha Y15ZR", "Yamaha NVX 155", "Honda RSX 150", "Honda Vario 160", "Yamaha LC135", "Lain-lain"])
-        model = st.text_input("Taip Model Motor") if model_pilihan == "Lain-lain" else model_pilihan
-        tahun = st.number_input("Tahun Motor", 1980, 2026, 2021)
-        plat = st.text_input("No Plat", placeholder="BXX 1234").upper()
-        mileage = st.number_input("Mileage (KM)", 0, 200000, 15000)
-        roadtax = st.selectbox("Roadtax", ["Hidup", "Mati"])
-        geran = st.selectbox("Geran", ["Ada, Nama Sendiri", "Ada, Boleh Tukar Nama", "Tiada Geran"])
+        # --- Kalau Motor, tunjuk semua. Kalau accessories, tunjuk Model je ---
+        if kategori == "Motor":
+            model_pilihan = st.selectbox("Model", ["Yamaha Y15ZR", "Yamaha NVX 155", "Honda RSX 150", "Honda Vario 160", "Yamaha LC135", "Lain-lain"])
+            model = st.text_input("Taip Model Motor") if model_pilihan == "Lain-lain" else model_pilihan
+            tahun = st.number_input("Tahun Motor", 1980, 2026, 2021)
+            plat = st.text_input("No Plat", placeholder="BXX 1234").upper()
+            mileage = st.number_input("Mileage (KM)", 0, 200000, 15000)
+            roadtax = st.selectbox("Roadtax", ["Hidup", "Mati"])
+            geran = st.selectbox("Geran", ["Ada, Nama Sendiri", "Ada, Boleh Tukar Nama", "Tiada Geran"])
+            penerangan_placeholder = "Contoh: Motor jaga elok, servis on time, tayar baru, tak pernah accident..."
+            label_gambar = "Upload Gambar Motor (Max 3 keping - Depan, Tepi, Belakang)"
+            label_upload = "Pilih 3 Gambar Motor"
+            tips_gambar = "Tips: Gambar 1 = Depan, Gambar 2 = Tepi, Gambar 3 = Belakang / Meter"
+        else:
+            model = st.text_input("Model / Nama Barang", placeholder="Contoh: AGV K1, Alpinestars, Shoei Z8...")
+            tahun = 0
+            plat = "-"
+            mileage = 0
+            roadtax = "-"
+            geran = "-"
+            penerangan_placeholder = f"Contoh: {kategori} jaga elok, baru pakai 2 kali, saiz L, tak pernah jatuh, semua lengkap..."
+            label_gambar = f"Upload Gambar {kategori} (Max 3 keping)"
+            label_upload = f"Pilih 3 Gambar {kategori}"
+            tips_gambar = "Tips: Gambar 1 = Depan, Gambar 2 = Tepi, Gambar 3 = Detail / Label Saiz"
         lokasi = st.text_input("Lokasi", placeholder="Shah Alam, Selangor")
         harga_mula = st.number_input("Harga Mula Bid (RM)", 500, 50000, 3500)
-        penerangan = st.text_area("Penerangan", placeholder="Contoh: Motor jaga elok, servis on time, tayar baru, tak pernah accident...")
-        st.write("Upload Gambar Motor (Max 3 keping - Depan, Tepi, Belakang)")
-        gambar_files = st.file_uploader("Pilih 3 Gambar Motor", type=["jpg", "jpeg", "png"], accept_multiple_files=True)
-        st.caption("Tips: Gambar 1 = Depan, Gambar 2 = Tepi, Gambar 3 = Belakang / Meter")
+        penerangan = st.text_area("Penerangan", placeholder=penerangan_placeholder)
+        st.write(label_gambar)
+        gambar_files = st.file_uploader(label_upload, type=["jpg", "jpeg", "png"], accept_multiple_files=True)
+        st.caption(tips_gambar)
         hari = st.slider("Berapa hari nak buka bid?", 1, 7, 3)
-        submit = st.form_submit_button("LETAK MOTOR UNTUK BID", use_container_width=True)
+        # Button ikut kategori
+        btn_label = "LETAK MOTOR UNTUK BID" if kategori == "Motor" else "LETAK UNTUK BID"
+        submit = st.form_submit_button(btn_label, use_container_width=True)
         if submit:
-            if not model or not plat or not lokasi:
-                st.error("Isi Model, No Plat dan Lokasi dulu.")
-            elif not gambar_files:
+            if kategori == "Motor":
+                if not model or not plat or not lokasi:
+                    st.error("Isi Model, No Plat dan Lokasi dulu.")
+                    st.stop()
+            else:
+                if not model or not lokasi:
+                    st.error("Isi Model dan Lokasi dulu.")
+                    st.stop()
+            if not gambar_files:
                 st.error("Upload gambar dulu bro, minimum 1 gambar.")
             elif len(gambar_files) > 3:
                 st.error("Max 3 gambar je bro. Buang yang lebih tu.")
