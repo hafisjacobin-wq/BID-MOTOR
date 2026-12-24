@@ -165,13 +165,12 @@ def tunjuk_header_bid():
     <a class="contact-admin" href="https://wa.me/{ADMIN_WA}?text=Hi%20Admin%20BID%20MOTOR%2C%20saya%20nak%20tanya%20pasal%20motor" target="_blank">💬 CONTACT ADMIN</a>
     """, unsafe_allow_html=True)
 
-# ================= SESSION - KEKAL LAMA, TAK AUTO LOGOUT =================
+# ================= SESSION =================
 if "phone" not in st.session_state:
     st.session_state.phone = None
     st.session_state.nama = ""
     st.session_state.role = "user"
 
-# Kalau refresh, login balik auto dari link - tak payah login semula
 if st.session_state.phone is None:
     try:
         qp = st.query_params
@@ -185,7 +184,6 @@ if st.session_state.phone is None:
     except:
         pass
 
-# Keep-alive - elak Render tidur
 components.html("""
 <script>
 setInterval(function(){ fetch(window.location.href, {method:'HEAD'}); }, 240000);
@@ -297,7 +295,11 @@ if menu == "Join Bid":
                 if tamat:
                     st.error("BID NI DAH TAMAT")
                 else:
+                    # TAPAK + KENAIKAN - DARI SELLER
+                    tapak = m.get("harga_mula", m["harga_now"])
+                    step = m.get("bid_step", 100) or 100
                     st.markdown(f"**Harga Sekarang: RM {m['harga_now']}**")
+                    st.caption(f"🏁 Tapak: RM {tapak} | 📈 Kenaikan: RM {step} / bid")
                 last_bid = supabase.table("bids").select("*").eq("motor_id", m["id"]).order("harga", desc=True).limit(1).execute().data
                 pemenang_phone = last_bid[0]['bidder_phone'] if last_bid else None
                 if last_bid:
@@ -305,8 +307,9 @@ if menu == "Join Bid":
                 col1, col2 = st.columns(2)
                 with col1:
                     if not tamat:
-                        bid_baru = m["harga_now"] + 100
-                        if st.button(f"BID RM {bid_baru}", key=f"bid_{m['id']}", use_container_width=True):
+                        step = m.get("bid_step", 100) or 100
+                        bid_baru = m["harga_now"] + step
+                        if st.button(f"BID RM {bid_baru} (+RM {step})", key=f"bid_{m['id']}", use_container_width=True):
                             supabase.table("bids").insert({"motor_id": m["id"], "bidder_phone": st.session_state.phone, "bidder_nama": st.session_state.nama, "harga": bid_baru}).execute()
                             supabase.table("motors").update({"harga_now": bid_baru}).eq("id", m["id"]).execute()
                             st.success(f"Kau dah bid RM {bid_baru}!")
@@ -386,7 +389,9 @@ elif menu == "Listing My Bid":
             label_upload = f"Pilih 3 Gambar {kategori}"
             tips_gambar = "Tips: Gambar 1 = Depan, Gambar 2 = Tepi, Gambar 3 = Detail / Label Saiz"
         lokasi = st.text_input("Lokasi", placeholder="Shah Alam, Selangor")
-        harga_mula = st.number_input("Harga Mula Bid (RM)", 500, 50000, 3500)
+        harga_mula = st.number_input("Harga Mula Bid / Tapak (RM)", 100, 50000, 3500)
+        bid_step = st.number_input("Kenaikan Setiap Bid (RM)", 10, 5000, 100, step=10, help="Contoh: 50 = naik RM50 setiap bid. 500 = naik RM500 setiap bid.")
+        st.caption(f"Tapak RM {harga_mula} | Bid pertama akan jadi RM {harga_mula + bid_step} | Lepas tu naik RM {bid_step} setiap kali.")
         penerangan = st.text_area("Penerangan", placeholder=penerangan_placeholder)
         st.write(label_gambar)
         gambar_files = st.file_uploader(label_upload, type=["jpg", "jpeg", "png"], accept_multiple_files=True)
@@ -417,7 +422,7 @@ elif menu == "Listing My Bid":
                         "tahun": tahun, "plat": plat, "mileage": mileage, "roadtax": roadtax, "geran": geran,
                         "lokasi": lokasi, "harga_mula": harga_mula, "harga_now": harga_mula, "penerangan": penerangan,
                         "gambar_url": gambar_url_gabung, "status": "live", "end_time": end.isoformat(),
-                        "kategori": kategori
+                        "kategori": kategori, "bid_step": bid_step
                     }).execute()
                 st.success("Motor kau dah naik! Orang dah boleh bid sekarang.")
                 st.balloons()
@@ -436,7 +441,7 @@ elif menu == "Admin Panel":
             st.info("Takde iklan lagi.")
         for m in motors:
             with st.container(border=True):
-                st.write(f"**{m['model']} - {m['plat']}** | Seller: {m.get('seller_nama')} ({m.get('seller_phone')}) | Status: {m.get('status')} | Harga: RM {m.get('harga_now')} | Kategori: {m.get('kategori','Motor')}")
+                st.write(f"**{m['model']} - {m['plat']}** | Seller: {m.get('seller_nama')} ({m.get('seller_phone')}) | Status: {m.get('status')} | Harga: RM {m.get('harga_now')} | Tapak: RM {m.get('harga_mula')} | Step: RM {m.get('bid_step', 100)} | Kategori: {m.get('kategori','Motor')}")
                 if m.get("status") == "hidden":
                     st.warning("Iklan ni tengah DISEMBUNYIKAN - orang tak nampak")
                 if m.get("gambar_url"):
