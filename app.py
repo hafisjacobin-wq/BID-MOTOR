@@ -238,7 +238,7 @@ if st.sidebar.button("Logout"):
 if st.session_state.role == "admin":
     menu = st.sidebar.selectbox("Menu", ["Join Bid", "Listing My Bid", "Admin Panel"])
 else:
-    menu = st.sidebar.selectbox("Menu", ["Join Bid", "Listing My Bid"])
+    menu = st.sidebar.selectbox("Menu", ["Join Bid", "Listing My Bid", "✅ Mohon Verified"])
 
 # ================= PAGE 1: JOIN BID =================
 if menu == "Join Bid":
@@ -454,6 +454,36 @@ elif menu == "Listing My Bid":
                     }).execute()
                 st.success("Motor kau dah naik! Orang dah boleh bid sekarang.")
                 st.balloons()
+
+# ================= PAGE: MOHON VERIFIED =================
+elif menu == "✅ Mohon Verified":
+    st.title("✅ Mohon Verified Bidder")
+    try:
+        user_now = supabase.table("users").select("*").eq("phone", st.session_state.phone).execute().data[0]
+        dah_verified = bool(user_now.get("is_verified", False))
+    except:
+        dah_verified = False
+
+    if dah_verified:
+        st.success("✅ Akaun kau DAH VERIFIED dah bro! Badge ✅ dah keluar kat nama kau masa bid.")
+        st.info("Tak payah mohon lagi. Bid je macam biasa, orang akan nampak kau trusted.")
+    else:
+        st.info("Mohon Verified supaya orang percaya kat kau masa bid. Seller pun lagi yakin.")
+        st.write(f"**Nama:** {st.session_state.nama}")
+        st.write(f"**No Phone:** {st.session_state.phone}")
+        st.caption("Bila kau tekan bawah ni, admin akan dapat mesej terus kat Inbox Admin.")
+        alasan = st.text_area("Kenapa nak Verified? (Optional)", placeholder="Contoh: Saya selalu bid dan bayar on time, nak jual / beli selalu kat sini...")
+        if st.button("✅ HANTAR PERMOHONAN VERIFIED KAT ADMIN", use_container_width=True, type="primary"):
+            mesej_mohon = f"[MOHON VERIFIED] {st.session_state.nama} ({st.session_state.phone}) nak mohon Verified Bidder."
+            if alasan.strip():
+                mesej_mohon += f" Alasan: {alasan.strip()}"
+            supabase.table("admin_messages").insert({
+                "sender_phone": st.session_state.phone,
+                "sender_nama": st.session_state.nama,
+                "mesej": mesej_mohon
+            }).execute()
+            st.success("Permohonan dah hantar! Tunggu admin approve. Nanti badge ✅ akan keluar kat nama kau.")
+            st.balloons()
 
 # ================= PAGE 3: ADMIN =================
 elif menu == "Admin Panel":
