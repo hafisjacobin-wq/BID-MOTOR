@@ -45,6 +45,11 @@ def dah_tamat(end_time_str):
     except:
         return False
 
+def normalize_phone(p):
+    if not p:
+        return ""
+    return str(p).replace("-", "").replace(" ", "").replace("+", "").strip()
+
 def sorok_plat(plat):
     if not plat or len(plat) < 3:
         return plat
@@ -295,15 +300,33 @@ if menu == "Join Bid":
                 if tamat:
                     st.error("BID NI DAH TAMAT")
                 else:
-                    # TAPAK + KENAIKAN - DARI SELLER
                     tapak = m.get("harga_mula", m["harga_now"])
                     step = m.get("bid_step", 100) or 100
                     st.markdown(f"**Harga Sekarang: RM {m['harga_now']}**")
                     st.caption(f"🏁 Tapak: RM {tapak} | 📈 Kenaikan: RM {step} / bid")
+
+                # --- BIDDER TERKINI + PEMENANG ---
                 last_bid = supabase.table("bids").select("*").eq("motor_id", m["id"]).order("harga", desc=True).limit(1).execute().data
                 pemenang_phone = last_bid[0]['bidder_phone'] if last_bid else None
+
+                phone_saya = normalize_phone(st.session_state.phone)
+                phone_pemenang = normalize_phone(pemenang_phone)
+                saya_menang = (tamat and pemenang_phone and phone_saya == phone_pemenang)
+
                 if last_bid:
-                    st.caption(f"Leading: {last_bid[0]['bidder_nama']} - RM {last_bid[0]['harga']}")
+                    is_verified_leader = verified_map.get(last_bid[0]['bidder_phone'], False)
+                    badge_leader = " ✅" if is_verified_leader else ""
+                    st.caption(f"Leading: {last_bid[0]['bidder_nama']}{badge_leader} - RM {last_bid[0]['harga']}")
+
+                # --- KALAU SAYA MENANG, WHATSAPP KELUAR BESAR ---
+                if saya_menang:
+                    seller_no = normalize_phone(m["seller_phone"])
+                    if seller_no.startswith("0"):
+                        seller_no = "60" + seller_no[1:]
+                    wa_link = f"https://wa.me/{seller_no}?text=Hi, saya PEMENANG bid {m['model']} {m['plat']} kat BID MOTOR. Harga menang RM {m['harga_now']}"
+                    st.success(f"🏆 TAHNIAH! KAU MENANG! No Plat penuh: {m['plat']}")
+                    st.link_button("📲 WhatsApp Seller - KAU MENANG!", wa_link, use_container_width=True, type="primary")
+
                 col1, col2 = st.columns(2)
                 with col1:
                     if not tamat:
@@ -317,16 +340,9 @@ if menu == "Join Bid":
                     else:
                         st.button("BID DITUTUP", key=f"bid_closed_{m['id']}", disabled=True, use_container_width=True)
                 with col2:
-                    if tamat and pemenang_phone == st.session_state.phone:
-                        seller_no = m["seller_phone"]
-                        if seller_no.startswith("0"):
-                            seller_no = "60" + seller_no[1:]
-                        wa_link = f"https://wa.me/{seller_no}?text=Hi, saya PEMENANG bid motor {m['model']} {m['plat']} kat BID MOTOR. Harga menang RM {m['harga_now']}"
-                        st.link_button("WhatsApp Seller - KAU MENANG!", wa_link, use_container_width=True)
-                        st.success(f"Tahniah! Kau menang! No Plat penuh: {m['plat']}")
-                    elif tamat:
+                    if tamat and not saya_menang:
                         st.caption("Bid dah tamat. WhatsApp untuk pemenang sahaja.")
-                    else:
+                    elif not tamat:
                         st.caption("WhatsApp dibuka untuk pemenang lepas bid tamat.")
 
             if m.get("gambar_url"):
@@ -342,10 +358,12 @@ if menu == "Join Bid":
                 for b in bids_public[:3]:
                     nama_sorok = sorok_nama(b.get('bidder_nama',''))
                     phone_sorok = sorok_phone(b.get('bidder_phone',''))
+                    is_verified_bidder = verified_map.get(b.get('bidder_phone'), False)
+                    badge_bidder = " ✅ Verified" if is_verified_bidder else ""
                     if b == bids_public[0]:
-                        st.caption(f"🥇 {nama_sorok} ({phone_sorok}) - RM {b['harga']} 🔥")
+                        st.caption(f"🥇 {nama_sorok}{badge_bidder} ({phone_sorok}) - RM {b['harga']} 🔥")
                     else:
-                        st.caption(f"👤 {nama_sorok} ({phone_sorok}) - RM {b['harga']}")
+                        st.caption(f"👤 {nama_sorok}{badge_bidder} ({phone_sorok}) - RM {b['harga']}")
             else:
                 st.caption("👀 Belum ada bid lagi - Kau jadi PERTAMA!")
             st.divider()
