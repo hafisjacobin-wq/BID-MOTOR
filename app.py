@@ -137,6 +137,7 @@ def tunjuk_header_bid():
     jumlah_terjual = kira_motor_terjual()
     st.image(COVER_URL, use_container_width=True)
     teks_billboard = f"🏍️ DAH {jumlah_terjual} UNIT MOTOR TERJUAL! &nbsp; • &nbsp; 🔥 HARI-HARI ADA YANG MENANG! &nbsp; • &nbsp; JANGAN TUNGGU SAMPAI HABIS! &nbsp; • &nbsp; "
+    teks_billboard2 = "🔒 NAK BID KENA VERIFIED DULU! &nbsp; • &nbsp; DAFTAR DENGAN ADMIN UNTUK ELAK JOYBIDDER &nbsp; • &nbsp; 💰 RM10 SETAHUN JE UNTUK KOS URUS PLATFORM &nbsp; • &nbsp; 🚨 JOYBIDDER KENA BAN TERUS! &nbsp; • &nbsp; ✅ VERIFIED = BIDDER SERIUS JE &nbsp; • &nbsp; "
     st.markdown(f"""
     <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Poppins:wght@700&display=swap" rel="stylesheet">
     <style>
@@ -144,14 +145,26 @@ def tunjuk_header_bid():
         0% {{ transform: translateX(0%); }}
         100% {{ transform: translateX(-50%); }}
     }}
+    @keyframes gerak-kanan {{
+        0% {{ transform: translateX(-50%); }}
+        100% {{ transform: translateX(0%); }}
+    }}
     .billboard-gerak {{
         overflow: hidden; white-space: nowrap;
         background: linear-gradient(90deg, #ffcc00, #ff9900);
         color: #111; padding: 8px 0px; border-radius: 8px;
         font-family: 'Poppins', sans-serif; font-weight: 700; font-size: 15px;
-        margin-top: 5px; margin-bottom: 8px;
+        margin-top: 5px; margin-bottom: 5px;
     }}
     .billboard-gerak span {{ display: inline-block; animation: gerak-kiri 10s linear infinite; }}
+    .billboard-gerak2 {{
+        overflow: hidden; white-space: nowrap;
+        background: linear-gradient(90deg, #00ff88, #00ccff);
+        color: #111; padding: 8px 0px; border-radius: 8px;
+        font-family: 'Poppins', sans-serif; font-weight: 700; font-size: 14px;
+        margin-top: 0px; margin-bottom: 8px;
+    }}
+    .billboard-gerak2 span {{ display: inline-block; animation: gerak-kanan 14s linear infinite; }}
     </style>
     <div style="text-align:center; margin-top:-10px; margin-bottom:2px;">
         <span style="font-family:'Bebas Neue', sans-serif; font-size:46px; letter-spacing:3px; color:#fff; text-shadow: 2px 2px 0px #ff0000, 4px 4px 8px rgba(0,0,0,0.6);">MOTOR TENGAH BID</span>
@@ -159,6 +172,9 @@ def tunjuk_header_bid():
     </div>
     <div class="billboard-gerak">
         <span>{teks_billboard}{teks_billboard}</span>
+    </div>
+    <div class="billboard-gerak2">
+        <span>{teks_billboard2}{teks_billboard2}</span>
     </div>
     <div style="text-align:center; background:#25D366; color:white; padding:11px; border-radius:10px; font-family:'Poppins', sans-serif; font-weight:700; font-size:16px; margin-bottom:12px;">💬 ADA MASALAH? MESEJ ADMIN KAT BAWAH 👇</div>
     """, unsafe_allow_html=True)
@@ -387,10 +403,24 @@ Nak bid? https://bid-motor.onrender.com/
 """
             st.code(caption_fb, language=None)
 
+    # --- DISCLAIMER BAWAH SEKALI JOIN BID ---
+    st.markdown("""
+    <div style="background:#111; border:1px solid #444; padding:12px; border-radius:10px; font-size:11px; color:#aaa; margin-top:20px; line-height:1.5;">
+    <b style="color:white;">⚖️ PENAFIAN / DISCLAIMER - BACA DULU SEBELUM BID</b><br><br>
+    1. BID MOTOR hanya platform untuk papar iklan & bid sahaja. Kami <b>BUKAN</b> penjual, pembeli, ejen atau orang tengah.<br>
+    2. Semua urusan jual beli, pembayaran, tukar nama, check motor & serahan adalah <b>TERUS antara seller & bidder</b>. Sila check motor depan-depan sebelum bayar.<br>
+    3. Kami tidak jamin keadaan motor, mileage, geran, roadtax atau apa-apa info dari seller. Bidder tanggung sendiri risiko.<br>
+    4. Bayaran <b>RM10 SETAHUN</b> adalah yuran kos urus platform & pengesahan akaun sahaja. <b>Bukan deposit, bukan bayaran motor, dan tidak akan dikembalikan (non-refundable)</b> walau apa alasan.<br>
+    5. BID MOTOR tidak bertanggungjawab atas sebarang kerugian, penipuan, pertelingkahan atau saman antara seller & bidder. Sebarang dispute, sila selesaikan sesama sendiri.<br>
+    6. Dengan menekan BID, anda setuju dengan semua syarat di atas.
+    </div>
+    """, unsafe_allow_html=True)
+
 # ================= PAGE 2: LISTING MY BID =================
 elif menu == "Listing My Bid":
     st.title("Listing My Bid")
     st.write("Isi betul-betul. Kalau tipu pasal geran / mileage, admin akan ban.")
+    st.caption("⚖️ Dengan letak iklan kat sini, seller setuju BID MOTOR hanya platform iklan sahaja. Seller bertanggungjawab penuh atas ketepatan info motor, urusan jual beli & tukar nama. BID MOTOR tidak terlibat dalam pembayaran & tidak bertanggungjawab atas sebarang dispute.")
     kategori = st.selectbox("Kategori Bid", ["Motor", "Helmet", "Riding Jacket", "Shoes", "Gloves", "Riding Pants", "Lain-lain Accessories"], key="kategori_listing")
     with st.form("jual_motor"):
         if kategori == "Motor":
@@ -468,7 +498,20 @@ elif menu == "✅ Mohon Verified":
         st.success("✅ Akaun kau DAH VERIFIED dah bro! Badge ✅ dah keluar kat nama kau masa bid.")
         st.info("Tak payah mohon lagi. Bid je macam biasa, orang akan nampak kau trusted.")
     else:
-        st.info("Mohon Verified supaya orang percaya kat kau masa bid. Seller pun lagi yakin.")
+        st.info("🔒 NAK BID KENA VERIFIED DULU!")
+        st.write("Untuk elak JOYBIDDER - bid lepas tu hilang, seller rugi masa, orang lain pun rugi peluang.")
+        st.write("✅ **Cara Verified:** Mohon kat sini, admin akan check, lepas tu bayar **RM10 SETAHUN je** untuk kos urus platform.")
+        st.write("💰 RM10 setahun je, bukan setiap bid. Lepas verified, kau boleh bid semua motor setahun.")
+        st.markdown("""
+        <div style="background:#111; border:1px solid #444; padding:10px; border-radius:8px; font-size:11px; color:#aaa; line-height:1.5;">
+        <b style="color:white;">⚖️ Terma RM10 Verified:</b><br>
+        - RM10 adalah yuran kos urus platform & pengesahan akaun untuk 1 tahun sahaja.<br>
+        - Bukan deposit, bukan bayaran motor.<br>
+        - Tidak akan dikembalikan (non-refundable) walau kau tak menang bid, tak jadi beli, atau kena ban sebab langgar rules.<br>
+        - Verified tidak bermaksud BID MOTOR jamin kau akan menang bid atau jamin seller akan jual kat kau. Urusan jual beli tetap antara kau & seller.<br>
+        - Dengan mohon verified, kau setuju dengan semua terma di atas.
+        </div>
+        """, unsafe_allow_html=True)
         st.write(f"**Nama:** {st.session_state.nama}")
         st.write(f"**No Phone:** {st.session_state.phone}")
         st.caption("Bila kau tekan bawah ni, admin akan dapat mesej terus kat Inbox Admin.")
