@@ -152,13 +152,6 @@ def tunjuk_header_bid():
         margin-top: 5px; margin-bottom: 8px;
     }}
     .billboard-gerak span {{ display: inline-block; animation: gerak-kiri 10s linear infinite; }}
-    .contact-admin {{
-        display: block; text-align: center;
-        background: #25D366; color: white !important;
-        padding: 11px; border-radius: 10px;
-        font-family: 'Poppins', sans-serif; font-weight: 700; font-size: 16px;
-        text-decoration: none !important; margin-bottom: 12px;
-    }}
     </style>
     <div style="text-align:center; margin-top:-10px; margin-bottom:2px;">
         <span style="font-family:'Bebas Neue', sans-serif; font-size:46px; letter-spacing:3px; color:#fff; text-shadow: 2px 2px 0px #ff0000, 4px 4px 8px rgba(0,0,0,0.6);">MOTOR TENGAH BID</span>
@@ -167,7 +160,7 @@ def tunjuk_header_bid():
     <div class="billboard-gerak">
         <span>{teks_billboard}{teks_billboard}</span>
     </div>
-    <a class="contact-admin" href="https://wa.me/{ADMIN_WA}?text=Hi%20Admin%20BID%20MOTOR%2C%20saya%20nak%20tanya%20pasal%20motor" target="_blank">💬 CONTACT ADMIN</a>
+    <div style="text-align:center; background:#25D366; color:white; padding:11px; border-radius:10px; font-family:'Poppins', sans-serif; font-weight:700; font-size:16px; margin-bottom:12px;">💬 ADA MASALAH? MESEJ ADMIN KAT BAWAH 👇</div>
     """, unsafe_allow_html=True)
 
 # ================= SESSION =================
@@ -250,6 +243,23 @@ else:
 # ================= PAGE 1: JOIN BID =================
 if menu == "Join Bid":
     tunjuk_header_bid()
+
+    # --- INBOX CONTACT ADMIN - DALAM APP, TAK PAYAH WHATSAPP ---
+    with st.expander("💬 CONTACT ADMIN - Hantar Mesej Kat Admin"):
+        st.caption("Tulis je apa masalah kau - admin akan baca kat Admin Panel.")
+        mesej_admin = st.text_area("Mesej kau", placeholder="Contoh: Hi admin, saya dah menang bid tapi seller tak reply...", key="mesej_admin_input")
+        if st.button("HANTAR MESEJ KAT ADMIN", use_container_width=True, type="primary"):
+            if not mesej_admin.strip():
+                st.error("Tulis mesej dulu bro.")
+            else:
+                supabase.table("admin_messages").insert({
+                    "sender_phone": st.session_state.phone,
+                    "sender_nama": st.session_state.nama,
+                    "mesej": mesej_admin.strip()
+                }).execute()
+                st.success("Mesej dah hantar! Admin akan baca nanti.")
+                st.rerun()
+
     kategori_filter = st.selectbox("Kategori Bid", ["Semua", "Motor", "Helmet", "Riding Jacket", "Shoes", "Gloves", "Riding Pants", "Lain-lain Accessories"])
     query_motors = supabase.table("motors").select("*").eq("status", "live")
     if kategori_filter != "Semua":
@@ -452,7 +462,7 @@ elif menu == "Admin Panel":
     users = supabase.table("users").select("*").execute().data
     st.metric("Jumlah Motor Pernah Diletak", len(motors))
     st.metric("Anggaran Komisyen (RM100 x motor)", f"RM {len(motors) * 100}")
-    tab1, tab2 = st.tabs(["Urus Iklan", "Urus User / Ban"])
+    tab1, tab2, tab3 = st.tabs(["Urus Iklan", "Urus User / Ban", "📩 Inbox Admin"])
     with tab1:
         st.subheader("Senarai Semua Iklan")
         if not motors:
@@ -523,3 +533,26 @@ elif menu == "Admin Panel":
                     supabase.table("users").update({"is_verified": tick_verified}).eq("phone", u.get("phone")).execute()
                     st.success(f"{'Dah Verified ✅' if tick_verified else 'Verified dibuang'} - {u.get('nama')}")
                     st.rerun()
+    with tab3:
+        st.subheader("📩 Mesej Dari User")
+        try:
+            msgs = supabase.table("admin_messages").select("*").order("created_at", desc=True).execute().data
+        except:
+            msgs = []
+            st.error("Table admin_messages belum wujud lagi. Run SQL kat Supabase dulu.")
+        if not msgs:
+            st.info("Belum ada mesej lagi.")
+        for msg in msgs:
+            with st.container(border=True):
+                st.write(f"**{msg.get('sender_nama')} ({msg.get('sender_phone')})** - {str(msg.get('created_at',''))[:16]}")
+                st.write(msg.get('mesej'))
+                c1, c2 = st.columns(2)
+                with c1:
+                    wa_user = normalize_phone(msg.get('sender_phone'))
+                    if wa_user.startswith("0"):
+                        wa_user = "60" + wa_user[1:]
+                    st.link_button("📲 Reply WhatsApp User", f"https://wa.me/{wa_user}", use_container_width=True)
+                with c2:
+                    if st.button("Padam Mesej", key=f"del_msg_{msg['id']}", use_container_width=True):
+                        supabase.table("admin_messages").delete().eq("id", msg["id"]).execute()
+                        st.rerun()
