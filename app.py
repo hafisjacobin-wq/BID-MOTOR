@@ -14,8 +14,9 @@ supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
 
 COVER_URL = "https://raw.githubusercontent.com/hafisjacobin-wq/BID-MOTOR/main/WhatsApp%20Image%202026-12-13%20at%2014.07.42.jpeg"
 ADMIN_WA = "60193490003"
+NOTIF_PAGE_URL = "https://hafisjacobin-wq.github.io/bid-motor-notif/"
 
-# ================= SETTING ONESIGNAL - BACA DARI SECRETS (Streamlit Cloud) ATAU ENV (Render) =================
+# ================= SETTING ONESIGNAL - BACA DARI SECRETS =================
 def ambil_secret(nama):
     try:
         if nama in st.secrets:
@@ -47,32 +48,6 @@ def hantar_notif_onesignal(external_user_id, tajuk, mesej):
         pass
 
 st.set_page_config(page_title="BID MOTOR", layout="wide")
-
-# ===== ONESIGNAL POPUP ALLOW - TEMBAK KE PARENT =====
-if ONESIGNAL_APP_ID:
-    components.html(f"""
-    <script>
-    try {{
-      var p = window.parent.document;
-      if (!p.getElementById('onesignal-sdk')) {{
-        var s = p.createElement('script');
-        s.id = 'onesignal-sdk';
-        s.src = 'https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js';
-        s.defer = true;
-        p.head.appendChild(s);
-        var s2 = p.createElement('script');
-        s2.text = `
-          window.OneSignalDeferred = window.OneSignalDeferred || [];
-          OneSignalDeferred.push(async function(OneSignal) {{
-            await OneSignal.init({{ appId: "{ONESIGNAL_APP_ID}" }});
-            await OneSignal.Slidedown.promptPush();
-          }});
-        `;
-        p.head.appendChild(s2);
-      }}
-    }} catch(e) {{}}
-    </script>
-    """, height=0)
 
 # ===== CSS PADAT + BACKGROUND KELABU GELAP =====
 st.markdown("""
@@ -257,24 +232,6 @@ if st.session_state.phone is None:
     except:
         pass
 
-# ===== ONESIGNAL - LINK PHONE USER LEPAS LOGIN =====
-if st.session_state.phone and ONESIGNAL_APP_ID:
-    components.html(f"""
-    <script>
-    try {{
-      var p = window.parent.document;
-      var s = p.createElement('script');
-      s.text = `
-        window.OneSignalDeferred = window.OneSignalDeferred || [];
-        OneSignalDeferred.push(async function(OneSignal) {{
-          try {{ await OneSignal.login("{st.session_state.phone}"); }} catch(e) {{}}
-        }});
-      `;
-      p.head.appendChild(s);
-    }} catch(e) {{}}
-    </script>
-    """, height=0)
-
 components.html("""
 <script>
 setInterval(function(){ fetch(window.location.href, {method:'HEAD'}); }, 240000);
@@ -321,6 +278,9 @@ if st.session_state.phone is None:
 # ================= SIDEBAR =================
 st.sidebar.write(f"Hi, {st.session_state.nama}")
 st.sidebar.write(f"{st.session_state.phone}")
+# ===== BUTANG ON NOTIFICATION - BUKA PAGE KECIL GITHUB PAGES =====
+st.sidebar.link_button("🔔 ON Notification - Tekan Sini Dulu", f"{NOTIF_PAGE_URL}?phone={st.session_state.phone}", use_container_width=True)
+st.sidebar.caption("Tekan sekali je seumur hidup, lepas tu bila kena potong bid, phone akan bunyi notification walau app tutup.")
 if st.sidebar.button("Logout"):
     st.query_params.clear()
     st.session_state.phone = None
