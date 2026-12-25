@@ -15,9 +15,17 @@ supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
 COVER_URL = "https://raw.githubusercontent.com/hafisjacobin-wq/BID-MOTOR/main/WhatsApp%20Image%202026-12-13%20at%2014.07.42.jpeg"
 ADMIN_WA = "60193490003"
 
-# ================= SETTING ONESIGNAL - AMBIL DARI RENDER ENV =================
-ONESIGNAL_APP_ID = os.environ.get("ONESIGNAL_APP_ID", "")
-ONESIGNAL_REST_API_KEY = os.environ.get("ONESIGNAL_REST_API_KEY", "")
+# ================= SETTING ONESIGNAL - BACA DARI SECRETS (Streamlit Cloud) ATAU ENV (Render) =================
+def ambil_secret(nama):
+    try:
+        if nama in st.secrets:
+            return str(st.secrets[nama])
+    except Exception:
+        pass
+    return os.environ.get(nama, "")
+
+ONESIGNAL_APP_ID = ambil_secret("ONESIGNAL_APP_ID")
+ONESIGNAL_REST_API_KEY = ambil_secret("ONESIGNAL_REST_API_KEY")
 
 def hantar_notif_onesignal(external_user_id, tajuk, mesej):
     if not ONESIGNAL_APP_ID or not ONESIGNAL_REST_API_KEY or not external_user_id:
@@ -31,7 +39,7 @@ def hantar_notif_onesignal(external_user_id, tajuk, mesej):
                 "include_external_user_ids": [str(external_user_id)],
                 "headings": {"en": tajuk},
                 "contents": {"en": mesej},
-                "url": "https://bid-motor.onrender.com/"
+                "url": "https://bid-motor.streamlit.app/"
             },
             timeout=10
         )
@@ -469,7 +477,7 @@ if menu == "Join Bid":
             caption_fb = f"""MOTOR TENGAH BID! 🔥
 Model: {m['model']} | Tahun: {m.get('tahun','-')} | Mileage: {m.get('mileage','-')} KM | Lokasi: {m.get('lokasi','Shah Alam, Selangor')}
 Harga Sekarang: RM {m['harga_now']} | Bid Tamat: {m.get('end_time','-')}
-Nak bid? https://bid-motor.onrender.com/
+Nak bid? https://bid-motor.streamlit.app/
 """
             st.code(caption_fb, language=None)
 
