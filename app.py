@@ -1,6 +1,8 @@
 import streamlit as st
 import hashlib
 import uuid
+import os
+import requests
 from datetime import datetime, timedelta, date
 from supabase import create_client
 import streamlit.components.v1 as components
@@ -13,7 +15,50 @@ supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
 COVER_URL = "https://raw.githubusercontent.com/hafisjacobin-wq/BID-MOTOR/main/WhatsApp%20Image%202026-12-13%20at%2014.07.42.jpeg"
 ADMIN_WA = "60193490003"
 
+# ================= SETTING ONESIGNAL - AMBIL DARI RENDER ENV =================
+# Jangan hardcode key kat sini. Letak kat Render > Environment:
+# ONESIGNAL_APP_ID = App ID kau
+# ONESIGNAL_REST_API_KEY = REST Key kau
+ONESIGNAL_APP_ID = os.environ.get("ONESIGNAL_APP_ID", "")
+ONESIGNAL_REST_API_KEY = os.environ.get("ONESIGNAL_REST_API_KEY", "")
+
+def hantar_notif_onesignal(external_user_id, tajuk, mesej):
+    # external_user_id = no phone user yang nak dihantar
+    if not ONESIGNAL_APP_ID or not ONESIGNAL_REST_API_KEY or not external_user_id:
+        return
+    try:
+        requests.post(
+            "https://api.onesignal.com/notifications",
+            headers={"Authorization": f"Key {ONESIGNAL_REST_API_KEY}", "Content-Type": "application/json"},
+            json={
+                "app_id": ONESIGNAL_APP_ID,
+                "include_external_user_ids": [str(external_user_id)],
+                "headings": {"en": tajuk},
+                "contents": {"en": mesej},
+                "url": "https://bid-motor.onrender.com/"
+            },
+            timeout=10
+        )
+    except Exception:
+        pass
+
 st.set_page_config(page_title="BID MOTOR", layout="wide")
+
+# ===== ONESIGNAL POPUP ALLOW =====
+if ONESIGNAL_APP_ID:
+    components.html(f"""
+    <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+    <script>
+      window.OneSignalDeferred = window.OneSignalDeferred || [];
+      OneSignalDeferred.push(async function(OneSignal) {{
+        await OneSignal.init({{
+          appId: "{ONESIGNAL_APP_ID}",
+          allowLocalhostAsSecureOrigin: true,
+        }});
+        await OneSignal.Slidedown.promptPush();
+      }});
+    </script>
+    """, height=0)
 
 # ===== CSS PADAT + BACKGROUND KELABU GELAP =====
 st.markdown("""
@@ -198,6 +243,17 @@ if st.session_state.phone is None:
     except:
         pass
 
+# ===== ONESIGNAL - LINK PHONE USER LEPAS LOGIN =====
+if st.session_state.phone and ONESIGNAL_APP_ID:
+    components.html(f"""
+    <script>
+      window.OneSignalDeferred = window.OneSignalDeferred || [];
+      OneSignalDeferred.push(async function(OneSignal) {{
+        try {{ await OneSignal.login("{st.session_state.phone}"); }} catch(e) {{}}
+      }});
+    </script>
+    """, height=0)
+
 components.html("""
 <script>
 setInterval(function(){ fetch(window.location.href, {method:'HEAD'}); }, 240000);
@@ -260,7 +316,6 @@ else:
 if menu == "Join Bid":
     tunjuk_header_bid()
 
-    # --- INBOX CONTACT ADMIN - DALAM APP, TAK PAYAH WHATSAPP ---
     with st.expander("💬 CONTACT ADMIN - Hantar Mesej Kat Admin"):
         st.caption("Tulis je apa masalah kau - admin akan baca kat Admin Panel.")
         mesej_admin = st.text_area("Mesej kau", placeholder="Contoh: Hi admin, saya dah menang bid tapi seller tak reply...", key="mesej_admin_input")
@@ -331,7 +386,6 @@ if menu == "Join Bid":
                     st.markdown(f"**Harga Sekarang: RM {m['harga_now']}**")
                     st.caption(f"🏁 Tapak: RM {tapak} | 📈 Kenaikan: RM {step} / bid")
 
-                # --- BIDDER TERKINI + PEMENANG ---
                 last_bid = supabase.table("bids").select("*").eq("motor_id", m["id"]).order("harga", desc=True).limit(1).execute().data
                 pemenang_phone = last_bid[0]['bidder_phone'] if last_bid else None
 
@@ -344,7 +398,6 @@ if menu == "Join Bid":
                     badge_leader = " ✅" if is_verified_leader else ""
                     st.caption(f"Leading: {last_bid[0]['bidder_nama']}{badge_leader} - RM {last_bid[0]['harga']}")
 
-                # --- KALAU SAYA MENANG, WHATSAPP KELUAR BESAR ---
                 if saya_menang:
                     seller_no = normalize_phone(m["seller_phone"])
                     if seller_no.startswith("0"):
@@ -361,6 +414,11 @@ if menu == "Join Bid":
                         if st.button(f"BID RM {bid_baru} (+RM {step})", key=f"bid_{m['id']}", use_container_width=True):
                             supabase.table("bids").insert({"motor_id": m["id"], "bidder_phone": st.session_state.phone, "bidder_nama": st.session_state.nama, "harga": bid_baru}).execute()
                             supabase.table("motors").update({"harga_now": bid_baru}).eq("id", m["id"]).execute()
+                            # ===== ONESIGNAL: BAGITAU ORANG KENA POTONG + SELLER =====
+                            if last_bid and last_bid[0]['bidder_phone'] != st.session_state.phone:
+                                hantar_notif_onesignal(last_bid[0]['bidder_phone'], "Bid kau dah kena potong! 😱", f"{m['model']} dah kena bid RM {bid_baru}. Bid balik sekarang!")
+                            if m.get("seller_phone") and m.get("seller_phone") != st.session_state.phone:
+                                hantar_notif_onesignal(m.get("seller_phone"), "Ada orang bid barang kau! 🔥", f"{m['model']} sekarang RM {bid_baru}.")
                             st.success(f"Kau dah bid RM {bid_baru}!")
                             st.rerun()
                     else:
@@ -403,7 +461,6 @@ Nak bid? https://bid-motor.onrender.com/
 """
             st.code(caption_fb, language=None)
 
-    # --- DISCLAIMER BAWAH SEKALI JOIN BID ---
     st.markdown("""
     <div style="background:#111; border:1px solid #444; padding:12px; border-radius:10px; font-size:11px; color:#aaa; margin-top:20px; line-height:1.5;">
     <b style="color:white;">⚖️ PENAFIAN / DISCLAIMER - BACA DULU SEBELUM BID</b><br><br>
