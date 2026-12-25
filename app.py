@@ -16,14 +16,10 @@ COVER_URL = "https://raw.githubusercontent.com/hafisjacobin-wq/BID-MOTOR/main/Wh
 ADMIN_WA = "60193490003"
 
 # ================= SETTING ONESIGNAL - AMBIL DARI RENDER ENV =================
-# Jangan hardcode key kat sini. Letak kat Render > Environment:
-# ONESIGNAL_APP_ID = App ID kau
-# ONESIGNAL_REST_API_KEY = REST Key kau
 ONESIGNAL_APP_ID = os.environ.get("ONESIGNAL_APP_ID", "")
 ONESIGNAL_REST_API_KEY = os.environ.get("ONESIGNAL_REST_API_KEY", "")
 
 def hantar_notif_onesignal(external_user_id, tajuk, mesej):
-    # external_user_id = no phone user yang nak dihantar
     if not ONESIGNAL_APP_ID or not ONESIGNAL_REST_API_KEY or not external_user_id:
         return
     try:
@@ -44,19 +40,29 @@ def hantar_notif_onesignal(external_user_id, tajuk, mesej):
 
 st.set_page_config(page_title="BID MOTOR", layout="wide")
 
-# ===== ONESIGNAL POPUP ALLOW =====
+# ===== ONESIGNAL POPUP ALLOW - TEMBAK KE PARENT =====
 if ONESIGNAL_APP_ID:
     components.html(f"""
-    <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
     <script>
-      window.OneSignalDeferred = window.OneSignalDeferred || [];
-      OneSignalDeferred.push(async function(OneSignal) {{
-        await OneSignal.init({{
-          appId: "{ONESIGNAL_APP_ID}",
-          allowLocalhostAsSecureOrigin: true,
-        }});
-        await OneSignal.Slidedown.promptPush();
-      }});
+    try {{
+      var p = window.parent.document;
+      if (!p.getElementById('onesignal-sdk')) {{
+        var s = p.createElement('script');
+        s.id = 'onesignal-sdk';
+        s.src = 'https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js';
+        s.defer = true;
+        p.head.appendChild(s);
+        var s2 = p.createElement('script');
+        s2.text = `
+          window.OneSignalDeferred = window.OneSignalDeferred || [];
+          OneSignalDeferred.push(async function(OneSignal) {{
+            await OneSignal.init({{ appId: "{ONESIGNAL_APP_ID}" }});
+            await OneSignal.Slidedown.promptPush();
+          }});
+        `;
+        p.head.appendChild(s2);
+      }}
+    }} catch(e) {{}}
     </script>
     """, height=0)
 
@@ -247,10 +253,17 @@ if st.session_state.phone is None:
 if st.session_state.phone and ONESIGNAL_APP_ID:
     components.html(f"""
     <script>
-      window.OneSignalDeferred = window.OneSignalDeferred || [];
-      OneSignalDeferred.push(async function(OneSignal) {{
-        try {{ await OneSignal.login("{st.session_state.phone}"); }} catch(e) {{}}
-      }});
+    try {{
+      var p = window.parent.document;
+      var s = p.createElement('script');
+      s.text = `
+        window.OneSignalDeferred = window.OneSignalDeferred || [];
+        OneSignalDeferred.push(async function(OneSignal) {{
+          try {{ await OneSignal.login("{st.session_state.phone}"); }} catch(e) {{}}
+        }});
+      `;
+      p.head.appendChild(s);
+    }} catch(e) {{}}
     </script>
     """, height=0)
 
@@ -414,7 +427,6 @@ if menu == "Join Bid":
                         if st.button(f"BID RM {bid_baru} (+RM {step})", key=f"bid_{m['id']}", use_container_width=True):
                             supabase.table("bids").insert({"motor_id": m["id"], "bidder_phone": st.session_state.phone, "bidder_nama": st.session_state.nama, "harga": bid_baru}).execute()
                             supabase.table("motors").update({"harga_now": bid_baru}).eq("id", m["id"]).execute()
-                            # ===== ONESIGNAL: BAGITAU ORANG KENA POTONG + SELLER =====
                             if last_bid and last_bid[0]['bidder_phone'] != st.session_state.phone:
                                 hantar_notif_onesignal(last_bid[0]['bidder_phone'], "Bid kau dah kena potong! 😱", f"{m['model']} dah kena bid RM {bid_baru}. Bid balik sekarang!")
                             if m.get("seller_phone") and m.get("seller_phone") != st.session_state.phone:
