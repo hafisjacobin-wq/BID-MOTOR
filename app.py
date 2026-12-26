@@ -332,7 +332,9 @@ if menu == "Join Bid":
                 if last_bid:
                     is_verified_leader = verified_map.get(last_bid[0]['bidder_phone'], False)
                     badge_leader = " ✅" if is_verified_leader else ""
-                    st.caption(f"Leading: {last_bid[0]['bidder_nama']}{badge_leader} - RM {last_bid[0]['harga']}")
+                    nama_leader = last_bid[0]['bidder_nama']
+                    harga_leader = last_bid[0]['harga']
+                    st.caption("Leading: " + str(nama_leader) + str(badge_leader) + " - RM " + str(harga_leader))
                 if saya_menang:
                     seller_no = normalize_phone(m["seller_phone"])
                     if seller_no.startswith("0"):
@@ -433,7 +435,7 @@ elif menu == "Listing My Bid":
             label_upload = f"Pilih 3 Gambar {kategori}"
             tips_gambar = "Tips: Gambar 1 = Depan, Gambar 2 = Tepi, Gambar 3 = Detail / Label Saiz"
         lokasi = st.text_input("Lokasi", placeholder="Shah Alam, Selangor")
-        harga_mula = st.number_input("Harga Mula Bid / Tapak (RM)", 100, 50000, 3500)
+        harga_mula = st.number_input("Harga Mula Bid / Tapak (RM)", 1, 50000, 1)
         bid_step = st.number_input("Kenaikan Setiap Bid (RM)", 10, 5000, 100, step=10, help="Contoh: 50 = naik RM50 setiap bid. 500 = naik RM500 setiap bid.")
         st.caption(f"Tapak RM {harga_mula} | Bid pertama akan jadi RM {harga_mula + bid_step} | Lepas tu naik RM {bid_step} setiap kali.")
         penerangan = st.text_area("Penerangan", placeholder=penerangan_placeholder)
