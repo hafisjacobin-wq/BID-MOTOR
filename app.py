@@ -7,16 +7,7 @@ from datetime import datetime, timedelta, date
 from supabase import create_client
 import streamlit.components.v1 as components
 
-# ================= SETTING SUPABASE =================
-SUPABASE_URL = "https://xiqgjuuphoveldhwbmhr.supabase.co"
-SUPABASE_KEY = "sb_publishable_0FUvZd7_nHu87aI8J7wVOA_8Fl5IMps"
-supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
-
-COVER_URL = "https://raw.githubusercontent.com/hafisjacobin-wq/BID-MOTOR/main/WhatsApp%20Image%202026-12-13%20at%2014.07.42.jpeg"
-ADMIN_WA = "60193490003"
-NOTIF_PAGE_URL = "https://hafisjacobin-wq.github.io/bid-motor-notif/"
-
-# ================= SETTING ONESIGNAL - BACA DARI SECRETS =================
+# ================= SETTING - BACA DARI SECRETS =================
 def ambil_secret(nama):
     try:
         if nama in st.secrets:
@@ -24,6 +15,15 @@ def ambil_secret(nama):
     except Exception:
         pass
     return os.environ.get(nama, "")
+
+SUPABASE_URL = ambil_secret("SUPABASE_URL")
+SUPABASE_KEY = ambil_secret("SUPABASE_KEY")
+supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
+
+COVER_URL = ambil_secret("COVER_URL")
+ADMIN_WA = ambil_secret("ADMIN_WA")
+NOTIF_PAGE_URL = ambil_secret("NOTIF_PAGE_URL")
+APP_URL = ambil_secret("APP_URL") or "https://bid-motor.streamlit.app"
 
 ONESIGNAL_APP_ID = ambil_secret("ONESIGNAL_APP_ID")
 ONESIGNAL_REST_API_KEY = ambil_secret("ONESIGNAL_REST_API_KEY")
@@ -40,7 +40,7 @@ def hantar_notif_onesignal(external_user_id, tajuk, mesej):
                 "include_external_user_ids": [str(external_user_id)],
                 "headings": {"en": tajuk},
                 "contents": {"en": mesej},
-                "url": "https://bid-motor.streamlit.app/"
+                "url": APP_URL
             },
             timeout=10
         )
@@ -48,6 +48,19 @@ def hantar_notif_onesignal(external_user_id, tajuk, mesej):
         pass
 
 st.set_page_config(page_title="BID MOTOR", layout="wide")
+
+# ===== SOROK LOGO STREAMLIT =====
+st.markdown("""
+<style>
+#MainMenu {visibility: hidden;}
+header {visibility: hidden;}
+footer {visibility: hidden;}
+.stDeployButton {display: none;}
+div[data-testid="stToolbar"] {visibility: hidden;}
+div[data-testid="stDecoration"] {display: none;}
+div[data-testid="stStatusWidget"] {display: none;}
+</style>
+""", unsafe_allow_html=True)
 
 # ===== CSS PADAT + BACKGROUND KELABU GELAP =====
 st.markdown("""
@@ -278,7 +291,6 @@ if st.session_state.phone is None:
 # ================= SIDEBAR =================
 st.sidebar.write(f"Hi, {st.session_state.nama}")
 st.sidebar.write(f"{st.session_state.phone}")
-# ===== BUTANG ON NOTIFICATION - BUKA PAGE KECIL GITHUB PAGES =====
 st.sidebar.link_button("🔔 ON Notification - Tekan Sini Dulu", f"{NOTIF_PAGE_URL}?phone={st.session_state.phone}", use_container_width=True)
 st.sidebar.caption("Tekan sekali je seumur hidup, lepas tu bila kena potong bid, phone akan bunyi notification walau app tutup.")
 if st.sidebar.button("Logout"):
@@ -296,7 +308,6 @@ else:
 # ================= PAGE 1: JOIN BID =================
 if menu == "Join Bid":
     tunjuk_header_bid()
-
     with st.expander("💬 CONTACT ADMIN - Hantar Mesej Kat Admin"):
         st.caption("Tulis je apa masalah kau - admin akan baca kat Admin Panel.")
         mesej_admin = st.text_area("Mesej kau", placeholder="Contoh: Hi admin, saya dah menang bid tapi seller tak reply...", key="mesej_admin_input")
@@ -311,7 +322,6 @@ if menu == "Join Bid":
                 }).execute()
                 st.success("Mesej dah hantar! Admin akan baca nanti.")
                 st.rerun()
-
     kategori_filter = st.selectbox("Kategori Bid", ["Semua", "Motor", "Helmet", "Riding Jacket", "Shoes", "Gloves", "Riding Pants", "Lain-lain Accessories"])
     query_motors = supabase.table("motors").select("*").eq("status", "live")
     if kategori_filter != "Semua":
@@ -325,17 +335,14 @@ if menu == "Join Bid":
         else:
             nama_kategori = kategori_filter.lower()
             st.info(f"Belum ada {nama_kategori} lagi. Kau jadi orang pertama letak {nama_kategori}!")
-
     try:
         users_all = supabase.table("users").select("phone,is_verified").execute().data
         verified_map = {u["phone"]: bool(u.get("is_verified", False)) for u in users_all}
     except:
         verified_map = {}
-
     for m in motors:
         with st.container(border=True):
             col_kiri, col_kanan = st.columns([1, 3])
-
             with col_kiri:
                 if m.get("gambar_url"):
                     list_gambar = [g.strip() for g in m["gambar_url"].split(",") if g.strip()]
@@ -344,7 +351,6 @@ if menu == "Join Bid":
                     st.caption(f"📸 {len(list_gambar)} gambar - klik bawah untuk besar")
                 else:
                     st.info("Tiada gambar")
-
             with col_kanan:
                 kategori_papar = m.get("kategori", "Motor")
                 badge_verified = " ✅ Verified" if verified_map.get(m.get("seller_phone"), False) else ""
@@ -366,19 +372,15 @@ if menu == "Join Bid":
                     step = m.get("bid_step", 100) or 100
                     st.markdown(f"**Harga Sekarang: RM {m['harga_now']}**")
                     st.caption(f"🏁 Tapak: RM {tapak} | 📈 Kenaikan: RM {step} / bid")
-
                 last_bid = supabase.table("bids").select("*").eq("motor_id", m["id"]).order("harga", desc=True).limit(1).execute().data
                 pemenang_phone = last_bid[0]['bidder_phone'] if last_bid else None
-
                 phone_saya = normalize_phone(st.session_state.phone)
                 phone_pemenang = normalize_phone(pemenang_phone)
                 saya_menang = (tamat and pemenang_phone and phone_saya == phone_pemenang)
-
                 if last_bid:
                     is_verified_leader = verified_map.get(last_bid[0]['bidder_phone'], False)
                     badge_leader = " ✅" if is_verified_leader else ""
                     st.caption(f"Leading: {last_bid[0]['bidder_nama']}{badge_leader} - RM {last_bid[0]['harga']}")
-
                 if saya_menang:
                     seller_no = normalize_phone(m["seller_phone"])
                     if seller_no.startswith("0"):
@@ -386,7 +388,6 @@ if menu == "Join Bid":
                     wa_link = f"https://wa.me/{seller_no}?text=Hi, saya PEMENANG bid {m['model']} {m['plat']} kat BID MOTOR. Harga menang RM {m['harga_now']}"
                     st.success(f"🏆 TAHNIAH! KAU MENANG! No Plat penuh: {m['plat']}")
                     st.link_button("📲 WhatsApp Seller - KAU MENANG!", wa_link, use_container_width=True, type="primary")
-
                 col1, col2 = st.columns(2)
                 with col1:
                     if not tamat:
@@ -408,12 +409,10 @@ if menu == "Join Bid":
                         st.caption("Bid dah tamat. WhatsApp untuk pemenang sahaja.")
                     elif not tamat:
                         st.caption("WhatsApp dibuka untuk pemenang lepas bid tamat.")
-
             if m.get("gambar_url"):
                 with st.expander(f"🔍 Gambar Besar - {m['model']}"):
                     for g in [x.strip() for x in m["gambar_url"].split(",") if x.strip()]:
                         st.image(g, use_container_width=True)
-
             bids_public = supabase.table("bids").select("*").eq("motor_id", m["id"]).order("harga", desc=True).execute().data
             if bids_public:
                 harga_mula_motor = m.get("harga_mula", m["harga_now"])
@@ -440,7 +439,6 @@ Harga Sekarang: RM {m['harga_now']} | Bid Tamat: {m.get('end_time','-')}
 Nak bid? https://bid-motor.streamlit.app/
 """
             st.code(caption_fb, language=None)
-
     st.markdown("""
     <div style="background:#111; border:1px solid #444; padding:12px; border-radius:10px; font-size:11px; color:#aaa; margin-top:20px; line-height:1.5;">
     <b style="color:white;">⚖️ PENAFIAN / DISCLAIMER - BACA DULU SEBELUM BID</b><br><br>
@@ -530,7 +528,6 @@ elif menu == "✅ Mohon Verified":
         dah_verified = bool(user_now.get("is_verified", False))
     except:
         dah_verified = False
-
     if dah_verified:
         st.success("✅ Akaun kau DAH VERIFIED dah bro! Badge ✅ dah keluar kat nama kau masa bid.")
         st.info("Tak payah mohon lagi. Bid je macam biasa, orang akan nampak kau trusted.")
