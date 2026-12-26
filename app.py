@@ -7,7 +7,6 @@ from datetime import datetime, timedelta, date
 from supabase import create_client
 import streamlit.components.v1 as components
 
-# ================= SETTING - BACA DARI SECRETS =================
 def ambil_secret(nama):
     try:
         if nama in st.secrets:
@@ -19,12 +18,10 @@ def ambil_secret(nama):
 SUPABASE_URL = ambil_secret("SUPABASE_URL")
 SUPABASE_KEY = ambil_secret("SUPABASE_KEY")
 supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
-
 COVER_URL = ambil_secret("COVER_URL")
 ADMIN_WA = ambil_secret("ADMIN_WA")
 NOTIF_PAGE_URL = ambil_secret("NOTIF_PAGE_URL")
 APP_URL = ambil_secret("APP_URL") or "https://bid-motor.streamlit.app"
-
 ONESIGNAL_APP_ID = ambil_secret("ONESIGNAL_APP_ID")
 ONESIGNAL_REST_API_KEY = ambil_secret("ONESIGNAL_REST_API_KEY")
 
@@ -35,13 +32,7 @@ def hantar_notif_onesignal(external_user_id, tajuk, mesej):
         requests.post(
             "https://api.onesignal.com/notifications",
             headers={"Authorization": f"Key {ONESIGNAL_REST_API_KEY}", "Content-Type": "application/json"},
-            json={
-                "app_id": ONESIGNAL_APP_ID,
-                "include_external_user_ids": [str(external_user_id)],
-                "headings": {"en": tajuk},
-                "contents": {"en": mesej},
-                "url": APP_URL
-            },
+            json={"app_id": ONESIGNAL_APP_ID, "include_external_user_ids": [str(external_user_id)], "headings": {"en": tajuk}, "contents": {"en": mesej}, "url": APP_URL},
             timeout=10
         )
     except Exception:
@@ -49,25 +40,17 @@ def hantar_notif_onesignal(external_user_id, tajuk, mesej):
 
 st.set_page_config(page_title="BID MOTOR", layout="wide")
 
-# ===== SOROK LOGO STREAMLIT - VERSI BERSIH, TAK SOROK SIDEBAR =====
-# Yang ni sorok crown + menu 3 titik + footer je.
-# Header & butang > untuk buka sidebar DIBIARKAN, supaya Admin Panel boleh buka.
+# ===== SOROK LOGO - FINAL, TAK SOROK BUTANG > SIDEBAR =====
 st.markdown("""
 <style>
 #MainMenu {visibility: hidden !important;}
 footer {visibility: hidden !important;}
 .stDeployButton {display: none !important;}
 div[data-testid="stAppDeployButton"] {display: none !important;}
-.stAppDeployButton {display: none !important;}
 div[data-testid="stToolbar"] {visibility: hidden !important;}
 div[data-testid="stDecoration"] {display: none !important;}
 div[data-testid="stStatusWidget"] {display: none !important;}
 div[data-testid="stMainMenu"] {visibility: hidden !important;}
-button[kind="header"] {display: none !important;}
-/* JANGAN sorok header & sidebar - kat situ la butang > Admin Panel */
-[data-testid="stHeader"] {visibility: visible !important; background: transparent !important;}
-[data-testid="stSidebarCollapsedControl"] {visibility: visible !important; display: flex !important; color: white !important;}
-[data-testid="stSidebar"] {visibility: visible !important;}
 </style>
 """, unsafe_allow_html=True)
 
@@ -88,7 +71,6 @@ div[data-testid="stVerticalBlockBorderWrapper"] h3 { margin-bottom: 2px !importa
 </style>
 """, unsafe_allow_html=True)
 
-# ================= FUNCTION ASAS =================
 def hash_pw(pw):
     return hashlib.sha256(pw.encode()).hexdigest()
 
@@ -235,7 +217,6 @@ def tunjuk_header_bid():
     <div style="text-align:center; background:#25D366; color:white; padding:11px; border-radius:10px; font-family:'Poppins', sans-serif; font-weight:700; font-size:16px; margin-bottom:12px;">💬 ADA MASALAH? MESEJ ADMIN KAT BAWAH 👇</div>
     """, unsafe_allow_html=True)
 
-# ================= SESSION =================
 if "phone" not in st.session_state:
     st.session_state.phone = None
     st.session_state.nama = ""
@@ -260,7 +241,6 @@ setInterval(function(){ fetch(window.location.href, {method:'HEAD'}); }, 240000)
 </script>
 """, height=0)
 
-# ================= LOGIN / DAFTAR =================
 if st.session_state.phone is None:
     st.image(COVER_URL, use_container_width=True)
     st.title("BID MOTOR MALAYSIA")
@@ -297,7 +277,6 @@ if st.session_state.phone is None:
                 st.success("Dah daftar! Pergi tab Login sekarang.")
     st.stop()
 
-# ================= SIDEBAR =================
 st.sidebar.write(f"Hi, {st.session_state.nama}")
 st.sidebar.write(f"{st.session_state.phone}")
 st.sidebar.link_button("🔔 ON Notification - Tekan Sini Dulu", f"{NOTIF_PAGE_URL}?phone={st.session_state.phone}", use_container_width=True)
@@ -314,7 +293,6 @@ if st.session_state.role == "admin":
 else:
     menu = st.sidebar.selectbox("Menu", ["Join Bid", "Listing My Bid", "✅ Mohon Verified"])
 
-# ================= PAGE 1: JOIN BID =================
 if menu == "Join Bid":
     tunjuk_header_bid()
     with st.expander("💬 CONTACT ADMIN - Hantar Mesej Kat Admin"):
@@ -324,11 +302,7 @@ if menu == "Join Bid":
             if not mesej_admin.strip():
                 st.error("Tulis mesej dulu bro.")
             else:
-                supabase.table("admin_messages").insert({
-                    "sender_phone": st.session_state.phone,
-                    "sender_nama": st.session_state.nama,
-                    "mesej": mesej_admin.strip()
-                }).execute()
+                supabase.table("admin_messages").insert({"sender_phone": st.session_state.phone, "sender_nama": st.session_state.nama, "mesej": mesej_admin.strip()}).execute()
                 st.success("Mesej dah hantar! Admin akan baca nanti.")
                 st.rerun()
     kategori_filter = st.selectbox("Kategori Bid", ["Semua", "Motor", "Helmet", "Riding Jacket", "Shoes", "Gloves", "Riding Pants", "Lain-lain Accessories"])
@@ -460,7 +434,6 @@ Nak bid? https://bid-motor.streamlit.app/
     </div>
     """, unsafe_allow_html=True)
 
-# ================= PAGE 2: LISTING MY BID =================
 elif menu == "Listing My Bid":
     st.title("Listing My Bid")
     st.write("Isi betul-betul. Kalau tipu pasal geran / mileage, admin akan ban.")
@@ -519,17 +492,10 @@ elif menu == "Listing My Bid":
                     urls = upload_gambar_motor(gambar_files)
                     gambar_url_gabung = ",".join(urls)
                     end = datetime.now() + timedelta(days=hari)
-                    supabase.table("motors").insert({
-                        "seller_phone": st.session_state.phone, "seller_nama": st.session_state.nama, "model": model,
-                        "tahun": tahun, "plat": plat, "mileage": mileage, "roadtax": roadtax, "geran": geran,
-                        "lokasi": lokasi, "harga_mula": harga_mula, "harga_now": harga_mula, "penerangan": penerangan,
-                        "gambar_url": gambar_url_gabung, "status": "live", "end_time": end.isoformat(),
-                        "kategori": kategori, "bid_step": bid_step
-                    }).execute()
+                    supabase.table("motors").insert({"seller_phone": st.session_state.phone, "seller_nama": st.session_state.nama, "model": model, "tahun": tahun, "plat": plat, "mileage": mileage, "roadtax": roadtax, "geran": geran, "lokasi": lokasi, "harga_mula": harga_mula, "harga_now": harga_mula, "penerangan": penerangan, "gambar_url": gambar_url_gabung, "status": "live", "end_time": end.isoformat(), "kategori": kategori, "bid_step": bid_step}).execute()
                 st.success("Motor kau dah naik! Orang dah boleh bid sekarang.")
                 st.balloons()
 
-# ================= PAGE: MOHON VERIFIED =================
 elif menu == "✅ Mohon Verified":
     st.title("✅ Mohon Verified Bidder")
     try:
@@ -563,15 +529,10 @@ elif menu == "✅ Mohon Verified":
             mesej_mohon = f"[MOHON VERIFIED] {st.session_state.nama} ({st.session_state.phone}) nak mohon Verified Bidder."
             if alasan.strip():
                 mesej_mohon += f" Alasan: {alasan.strip()}"
-            supabase.table("admin_messages").insert({
-                "sender_phone": st.session_state.phone,
-                "sender_nama": st.session_state.nama,
-                "mesej": mesej_mohon
-            }).execute()
+            supabase.table("admin_messages").insert({"sender_phone": st.session_state.phone, "sender_nama": st.session_state.nama, "mesej": mesej_mohon}).execute()
             st.success("Permohonan dah hantar! Tunggu admin approve. Nanti badge ✅ akan keluar kat nama kau.")
             st.balloons()
 
-# ================= PAGE 3: ADMIN =================
 elif menu == "Admin Panel":
     st.title("Admin Panel")
     motors = supabase.table("motors").select("*").order("created_at", desc=True).execute().data
