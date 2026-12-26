@@ -49,29 +49,28 @@ def hantar_notif_onesignal(external_user_id, tajuk, mesej):
 
 st.set_page_config(page_title="BID MOTOR", layout="wide")
 
-# ===== SOROK LOGO STREAMLIT =====
+# ===== SOROK LOGO STREAMLIT - VERSI BERSIH, TAK SOROK SIDEBAR =====
+# Yang ni sorok crown + menu 3 titik + footer je.
+# Header & butang > untuk buka sidebar DIBIARKAN, supaya Admin Panel boleh buka.
 st.markdown("""
 <style>
-#MainMenu {visibility: hidden;}
-header {visibility: hidden;}
-footer {visibility: hidden;}
-.stDeployButton {display: none;}
-div[data-testid="stToolbar"] {visibility: hidden;}
-div[data-testid="stDecoration"] {display: none;}
-div[data-testid="stStatusWidget"] {display: none;}
+#MainMenu {visibility: hidden !important;}
+footer {visibility: hidden !important;}
+.stDeployButton {display: none !important;}
+div[data-testid="stAppDeployButton"] {display: none !important;}
+.stAppDeployButton {display: none !important;}
+div[data-testid="stToolbar"] {visibility: hidden !important;}
+div[data-testid="stDecoration"] {display: none !important;}
+div[data-testid="stStatusWidget"] {display: none !important;}
+div[data-testid="stMainMenu"] {visibility: hidden !important;}
+button[kind="header"] {display: none !important;}
+/* JANGAN sorok header & sidebar - kat situ la butang > Admin Panel */
+[data-testid="stHeader"] {visibility: visible !important; background: transparent !important;}
+[data-testid="stSidebarCollapsedControl"] {visibility: visible !important; display: flex !important; color: white !important;}
+[data-testid="stSidebar"] {visibility: visible !important;}
 </style>
 """, unsafe_allow_html=True)
 
-# ===== SOROK LOGO STREAMLIT - V2, UNTUK BUTTON CROWN TU =====
-st.markdown("""
-<style>
-div[data-testid="stAppDeployButton"] {display: none !important;}
-div[data-testid="stMainMenu"] {visibility: hidden !important;}
-.stAppDeployButton {display: none !important;}
-button[kind="header"] {display: none !important;}
-[data-testid="stHeader"] {visibility: hidden !important;}
-</style>
-""", unsafe_allow_html=True)
 # ===== CSS PADAT + BACKGROUND KELABU GELAP =====
 st.markdown("""
 <style>
