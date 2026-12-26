@@ -62,6 +62,16 @@ div[data-testid="stStatusWidget"] {display: none;}
 </style>
 """, unsafe_allow_html=True)
 
+# ===== SOROK LOGO STREAMLIT - V2, UNTUK BUTTON CROWN TU =====
+st.markdown("""
+<style>
+div[data-testid="stAppDeployButton"] {display: none !important;}
+div[data-testid="stMainMenu"] {visibility: hidden !important;}
+.stAppDeployButton {display: none !important;}
+button[kind="header"] {display: none !important;}
+[data-testid="stHeader"] {visibility: hidden !important;}
+</style>
+""", unsafe_allow_html=True)
 # ===== CSS PADAT + BACKGROUND KELABU GELAP =====
 st.markdown("""
 <style>
