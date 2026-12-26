@@ -332,4 +332,273 @@ if menu == "Join Bid":
                 if last_bid:
                     is_verified_leader = verified_map.get(last_bid[0]['bidder_phone'], False)
                     badge_leader = " ✅" if is_verified_leader else ""
-                    st.caption(f"Leading: {last_bid[0]['bidder_nama']}{
+                    st.caption(f"Leading: {last_bid[0]['bidder_nama']}{badge_leader} - RM {last_bid[0]['harga']}")
+                if saya_menang:
+                    seller_no = normalize_phone(m["seller_phone"])
+                    if seller_no.startswith("0"):
+                        seller_no = "60" + seller_no[1:]
+                    wa_link = f"https://wa.me/{seller_no}?text=Hi, saya PEMENANG bid {m['model']} {m['plat']} kat BID MOTOR. Harga menang RM {m['harga_now']}"
+                    st.success(f"🏆 TAHNIAH! KAU MENANG! No Plat penuh: {m['plat']}")
+                    st.link_button("📲 WhatsApp Seller - KAU MENANG!", wa_link, use_container_width=True, type="primary")
+                col1, col2 = st.columns(2)
+                with col1:
+                    if not tamat:
+                        step = m.get("bid_step", 100) or 100
+                        bid_baru = m["harga_now"] + step
+                        if st.button(f"BID RM {bid_baru} (+RM {step})", key=f"bid_{m['id']}", use_container_width=True):
+                            supabase.table("bids").insert({"motor_id": m["id"], "bidder_phone": st.session_state.phone, "bidder_nama": st.session_state.nama, "harga": bid_baru}).execute()
+                            supabase.table("motors").update({"harga_now": bid_baru}).eq("id", m["id"]).execute()
+                            if last_bid and last_bid[0]['bidder_phone'] != st.session_state.phone:
+                                hantar_notif_onesignal(last_bid[0]['bidder_phone'], "Bid kau dah kena potong! 😱", f"{m['model']} dah kena bid RM {bid_baru}. Bid balik sekarang!")
+                            if m.get("seller_phone") and m.get("seller_phone") != st.session_state.phone:
+                                hantar_notif_onesignal(m.get("seller_phone"), "Ada orang bid barang kau! 🔥", f"{m['model']} sekarang RM {bid_baru}.")
+                            st.success(f"Kau dah bid RM {bid_baru}!")
+                            st.rerun()
+                    else:
+                        st.button("BID DITUTUP", key=f"bid_closed_{m['id']}", disabled=True, use_container_width=True)
+                with col2:
+                    if tamat and not saya_menang:
+                        st.caption("Bid dah tamat. WhatsApp untuk pemenang sahaja.")
+                    elif not tamat:
+                        st.caption("WhatsApp dibuka untuk pemenang lepas bid tamat.")
+            if m.get("gambar_url"):
+                with st.expander(f"🔍 Gambar Besar - {m['model']}"):
+                    for g in [x.strip() for x in m["gambar_url"].split(",") if x.strip()]:
+                        st.image(g, use_container_width=True)
+            bids_public = supabase.table("bids").select("*").eq("motor_id", m["id"]).order("harga", desc=True).execute().data
+            if bids_public:
+                harga_mula_motor = m.get("harga_mula", m["harga_now"])
+                naik = m["harga_now"] - harga_mula_motor
+                st.markdown(f"""<div style="background:#2b0a0a; border:1px solid #ff3333; padding:8px; border-radius:8px; margin-top:6px; font-size:13px;"><span style="color:#ffcc00; font-weight:bold;">🔥 {len(bids_public)} ORANG DAH BID! NAIK RM {naik}</span> <span style="color:white;">dari RM {harga_mula_motor}</span></div>""", unsafe_allow_html=True)
+                for b in bids_public[:3]:
+                    nama_sorok = sorok_nama(b.get('bidder_nama',''))
+                    phone_sorok = sorok_phone(b.get('bidder_phone',''))
+                    is_verified_bidder = verified_map.get(b.get('bidder_phone'), False)
+                    badge_bidder = " ✅ Verified" if is_verified_bidder else ""
+                    if b == bids_public[0]:
+                        st.caption(f"🥇 {nama_sorok}{badge_bidder} ({phone_sorok}) - RM {b['harga']} 🔥")
+                    else:
+                        st.caption(f"👤 {nama_sorok}{badge_bidder} ({phone_sorok}) - RM {b['harga']}")
+            else:
+                st.caption("👀 Belum ada bid lagi - Kau jadi PERTAMA!")
+            st.divider()
+            if m.get("gambar_url"):
+                g1 = [g.strip() for g in m["gambar_url"].split(",") if g.strip()][0]
+                st.link_button("📥 Download Gambar | 📸 Post Kat FB", g1, key=f"dl_{m['id']}", use_container_width=True)
+            caption_fb = f"""MOTOR TENGAH BID! 🔥
+Model: {m['model']} | Tahun: {m.get('tahun','-')} | Mileage: {m.get('mileage','-')} KM | Lokasi: {m.get('lokasi','Shah Alam, Selangor')}
+Harga Sekarang: RM {m['harga_now']} | Bid Tamat: {m.get('end_time','-')}
+Nak bid? https://bid-motor.streamlit.app/
+"""
+            st.code(caption_fb, language=None)
+    st.markdown("""
+    <div style="background:#111; border:1px solid #444; padding:12px; border-radius:10px; font-size:11px; color:#aaa; margin-top:20px; line-height:1.5;">
+    <b style="color:white;">⚖️ PENAFIAN / DISCLAIMER - BACA DULU SEBELUM BID</b><br><br>
+    1. BID MOTOR hanya platform untuk papar iklan & bid sahaja. Kami <b>BUKAN</b> penjual, pembeli, ejen atau orang tengah.<br>
+    2. Semua urusan jual beli, pembayaran, tukar nama, check motor & serahan adalah <b>TERUS antara seller & bidder</b>. Sila check motor depan-depan sebelum bayar.<br>
+    3. Kami tidak jamin keadaan motor, mileage, geran, roadtax atau apa-apa info dari seller. Bidder tanggung sendiri risiko.<br>
+    4. Bayaran <b>RM10 SETAHUN</b> adalah yuran kos urus platform & pengesahan akaun sahaja. <b>Bukan deposit, bukan bayaran motor, dan tidak akan dikembalikan (non-refundable)</b> walau apa alasan.<br>
+    5. BID MOTOR tidak bertanggungjawab atas sebarang kerugian, penipuan, pertelingkahan atau saman antara seller & bidder. Sebarang dispute, sila selesaikan sesama sendiri.<br>
+    6. Dengan menekan BID, anda setuju dengan semua syarat di atas.
+    </div>
+    """, unsafe_allow_html=True)
+
+elif menu == "Listing My Bid":
+    st.title("Listing My Bid")
+    st.write("Isi betul-betul. Kalau tipu pasal geran / mileage, admin akan ban.")
+    st.caption("⚖️ Dengan letak iklan kat sini, seller setuju BID MOTOR hanya platform iklan sahaja. Seller bertanggungjawab penuh atas ketepatan info motor, urusan jual beli & tukar nama. BID MOTOR tidak terlibat dalam pembayaran & tidak bertanggungjawab atas sebarang dispute.")
+    kategori = st.selectbox("Kategori Bid", ["Motor", "Helmet", "Riding Jacket", "Shoes", "Gloves", "Riding Pants", "Lain-lain Accessories"], key="kategori_listing")
+    with st.form("jual_motor"):
+        if kategori == "Motor":
+            model_pilihan = st.selectbox("Model", ["Yamaha Y15ZR", "Yamaha NVX 155", "Honda RSX 150", "Honda Vario 160", "Yamaha LC135", "Lain-lain"])
+            model = st.text_input("Taip Model Motor") if model_pilihan == "Lain-lain" else model_pilihan
+            tahun = st.number_input("Tahun Motor", 1980, 2026, 2021)
+            plat = st.text_input("No Plat", placeholder="BXX 1234").upper()
+            mileage = st.number_input("Mileage (KM)", 0, 200000, 15000)
+            roadtax = st.selectbox("Roadtax", ["Hidup", "Mati"])
+            geran = st.selectbox("Geran", ["Ada, Nama Sendiri", "Ada, Boleh Tukar Nama", "Tiada Geran"])
+            penerangan_placeholder = "Contoh: Motor jaga elok, servis on time, tayar baru, tak pernah accident..."
+            label_gambar = "Upload Gambar Motor (Max 3 keping - Depan, Tepi, Belakang)"
+            label_upload = "Pilih 3 Gambar Motor"
+            tips_gambar = "Tips: Gambar 1 = Depan, Gambar 2 = Tepi, Gambar 3 = Belakang / Meter"
+        else:
+            model = st.text_input("Model / Nama Barang", placeholder="Contoh: AGV K1, Alpinestars, Shoei Z8...")
+            tahun = 0
+            plat = "-"
+            mileage = 0
+            roadtax = "-"
+            geran = "-"
+            penerangan_placeholder = f"Contoh: {kategori} jaga elok, baru pakai 2 kali, saiz L, tak pernah jatuh, semua lengkap..."
+            label_gambar = f"Upload Gambar {kategori} (Max 3 keping)"
+            label_upload = f"Pilih 3 Gambar {kategori}"
+            tips_gambar = "Tips: Gambar 1 = Depan, Gambar 2 = Tepi, Gambar 3 = Detail / Label Saiz"
+        lokasi = st.text_input("Lokasi", placeholder="Shah Alam, Selangor")
+        harga_mula = st.number_input("Harga Mula Bid / Tapak (RM)", 100, 50000, 3500)
+        bid_step = st.number_input("Kenaikan Setiap Bid (RM)", 10, 5000, 100, step=10, help="Contoh: 50 = naik RM50 setiap bid. 500 = naik RM500 setiap bid.")
+        st.caption(f"Tapak RM {harga_mula} | Bid pertama akan jadi RM {harga_mula + bid_step} | Lepas tu naik RM {bid_step} setiap kali.")
+        penerangan = st.text_area("Penerangan", placeholder=penerangan_placeholder)
+        st.write(label_gambar)
+        gambar_files = st.file_uploader(label_upload, type=["jpg", "jpeg", "png"], accept_multiple_files=True)
+        st.caption(tips_gambar)
+        hari = st.slider("Berapa hari nak buka bid?", 1, 7, 3)
+        btn_label = "LETAK MOTOR UNTUK BID" if kategori == "Motor" else "LETAK UNTUK BID"
+        submit = st.form_submit_button(btn_label, use_container_width=True)
+        if submit:
+            if kategori == "Motor":
+                if not model or not plat or not lokasi:
+                    st.error("Isi Model, No Plat dan Lokasi dulu.")
+                    st.stop()
+            else:
+                if not model or not lokasi:
+                    st.error("Isi Model dan Lokasi dulu.")
+                    st.stop()
+            if not gambar_files:
+                st.error("Upload gambar dulu bro, minimum 1 gambar.")
+            elif len(gambar_files) > 3:
+                st.error("Max 3 gambar je bro. Buang yang lebih tu.")
+            else:
+                with st.spinner("Tengah upload gambar... Tunggu jap..."):
+                    urls = upload_gambar_motor(gambar_files)
+                    gambar_url_gabung = ",".join(urls)
+                    end = datetime.now() + timedelta(days=hari)
+                    supabase.table("motors").insert({"seller_phone": st.session_state.phone, "seller_nama": st.session_state.nama, "model": model, "tahun": tahun, "plat": plat, "mileage": mileage, "roadtax": roadtax, "geran": geran, "lokasi": lokasi, "harga_mula": harga_mula, "harga_now": harga_mula, "penerangan": penerangan, "gambar_url": gambar_url_gabung, "status": "live", "end_time": end.isoformat(), "kategori": kategori, "bid_step": bid_step}).execute()
+                st.success("Motor kau dah naik! Orang dah boleh bid sekarang.")
+                st.balloons()
+
+elif menu == "✅ Mohon Verified":
+    st.title("✅ Mohon Verified Bidder")
+    try:
+        user_now = supabase.table("users").select("*").eq("phone", st.session_state.phone).execute().data[0]
+        dah_verified = bool(user_now.get("is_verified", False))
+    except:
+        dah_verified = False
+    if dah_verified:
+        st.success("✅ Akaun kau DAH VERIFIED dah bro! Badge ✅ dah keluar kat nama kau masa bid.")
+        st.info("Tak payah mohon lagi. Bid je macam biasa, orang akan nampak kau trusted.")
+    else:
+        st.info("🔒 NAK BID KENA VERIFIED DULU!")
+        st.write("Untuk elak JOYBIDDER - bid lepas tu hilang, seller rugi masa, orang lain pun rugi peluang.")
+        st.write("✅ **Cara Verified:** Mohon kat sini, admin akan check, lepas tu bayar **RM10 SETAHUN je** untuk kos urus platform.")
+        st.write("💰 RM10 setahun je, bukan setiap bid. Lepas verified, kau boleh bid semua motor setahun.")
+        st.markdown("""
+        <div style="background:#111; border:1px solid #444; padding:10px; border-radius:8px; font-size:11px; color:#aaa; line-height:1.5;">
+        <b style="color:white;">⚖️ Terma RM10 Verified:</b><br>
+        - RM10 adalah yuran kos urus platform & pengesahan akaun untuk 1 tahun sahaja.<br>
+        - Bukan deposit, bukan bayaran motor.<br>
+        - Tidak akan dikembalikan (non-refundable) walau kau tak menang bid, tak jadi beli, atau kena ban sebab langgar rules.<br>
+        - Verified tidak bermaksud BID MOTOR jamin kau akan menang bid atau jamin seller akan jual kat kau. Urusan jual beli tetap antara kau & seller.<br>
+        - Dengan mohon verified, kau setuju dengan semua terma di atas.
+        </div>
+        """, unsafe_allow_html=True)
+        st.write(f"**Nama:** {st.session_state.nama}")
+        st.write(f"**No Phone:** {st.session_state.phone}")
+        st.caption("Bila kau tekan bawah ni, admin akan dapat mesej terus kat Inbox Admin.")
+        alasan = st.text_area("Kenapa nak Verified? (Optional)", placeholder="Contoh: Saya selalu bid dan bayar on time, nak jual / beli selalu kat sini...")
+        if st.button("✅ HANTAR PERMOHONAN VERIFIED KAT ADMIN", use_container_width=True, type="primary"):
+            mesej_mohon = f"[MOHON VERIFIED] {st.session_state.nama} ({st.session_state.phone}) nak mohon Verified Bidder."
+            if alasan.strip():
+                mesej_mohon += f" Alasan: {alasan.strip()}"
+            supabase.table("admin_messages").insert({"sender_phone": st.session_state.phone, "sender_nama": st.session_state.nama, "mesej": mesej_mohon}).execute()
+            st.success("Permohonan dah hantar! Tunggu admin approve. Nanti badge ✅ akan keluar kat nama kau.")
+            st.balloons()
+
+elif menu == "Admin Panel":
+    st.title("Admin Panel")
+    motors = supabase.table("motors").select("*").order("created_at", desc=True).execute().data
+    users = supabase.table("users").select("*").execute().data
+    st.metric("Jumlah Motor Pernah Diletak", len(motors))
+    st.metric("Anggaran Komisyen (RM100 x motor)", f"RM {len(motors) * 100}")
+    tab1, tab2, tab3 = st.tabs(["Urus Iklan", "Urus User / Ban", "📩 Inbox Admin"])
+    with tab1:
+        st.subheader("Senarai Semua Iklan")
+        if not motors:
+            st.info("Takde iklan lagi.")
+        for m in motors:
+            with st.container(border=True):
+                st.write(f"**{m['model']} - {m['plat']}** | Seller: {m.get('seller_nama')} ({m.get('seller_phone')}) | Status: {m.get('status')} | Harga: RM {m.get('harga_now')} | Tapak: RM {m.get('harga_mula')} | Step: RM {m.get('bid_step', 100)} | Kategori: {m.get('kategori','Motor')}")
+                if m.get("status") == "hidden":
+                    st.warning("Iklan ni tengah DISEMBUNYIKAN - orang tak nampak")
+                if m.get("gambar_url"):
+                    g1 = m["gambar_url"].split(",")[0].strip()
+                    st.image(g1, width=200)
+                st.markdown("**📋 Bid History (Admin Sahaja):**")
+                try:
+                    bids_admin = supabase.table("bids").select("*").eq("motor_id", m["id"]).order("harga", desc=True).execute().data
+                except:
+                    bids_admin = []
+                if not bids_admin:
+                    st.caption("Belum ada bid lagi.")
+                else:
+                    for b in bids_admin:
+                        st.write(f"- {b.get('bidder_nama','-')} ({b.get('bidder_phone','-')}) - RM {b.get('harga','-')}")
+                st.divider()
+                c1, c2, c3 = st.columns(3)
+                with c1:
+                    if st.button("Delete Iklan", key=f"del_{m['id']}", use_container_width=True):
+                        supabase.table("bids").delete().eq("motor_id", m["id"]).execute()
+                        delete_gambar_dari_storage(m.get("gambar_url"))
+                        supabase.table("motors").delete().eq("id", m["id"]).execute()
+                        st.success("Iklan dah delete.")
+                        st.rerun()
+                with c2:
+                    if st.button("Delete + Ban Seller", key=f"ban_{m['id']}", type="primary", use_container_width=True):
+                        seller_phone = m.get("seller_phone")
+                        all_m = supabase.table("motors").select("*").eq("seller_phone", seller_phone).execute().data
+                        for mm in all_m:
+                            supabase.table("bids").delete().eq("motor_id", mm["id"]).execute()
+                            delete_gambar_dari_storage(mm.get("gambar_url"))
+                        supabase.table("motors").delete().eq("seller_phone", seller_phone).execute()
+                        supabase.table("users").update({"is_banned": True, "banned_reason": f"Iklan {m['model']} {m['plat']} dipadam admin - langgar rules"}).eq("phone", seller_phone).execute()
+                        st.success(f"Seller {seller_phone} dah kena BAN + semua iklan dia dah delete.")
+                        st.rerun()
+                with c3:
+                    if m.get("status") == "live":
+                        if st.button("Sembunyi", key=f"hide_{m['id']}", use_container_width=True):
+                            supabase.table("motors").update({"status": "hidden"}).eq("id", m["id"]).execute()
+                            st.success("Iklan dah disembunyikan.")
+                            st.rerun()
+                    else:
+                        if st.button("Tunjuk Balik", key=f"show_{m['id']}", use_container_width=True):
+                            supabase.table("motors").update({"status": "live"}).eq("id", m["id"]).execute()
+                            st.success("Iklan dah tunjuk balik.")
+                            st.rerun()
+    with tab2:
+        st.subheader("Senarai User")
+        for u in users:
+            if u.get("role") == "admin":
+                continue
+            is_banned = u.get("is_banned", False)
+            status = "BANNED" if is_banned else "Aktif"
+            with st.container(border=True):
+                st.write(f"**{u.get('nama')}** - {u.get('phone')} | {status}")
+                if is_banned:
+                    st.caption(f"Sebab: {u.get('banned_reason')}")
+                is_verified_now = bool(u.get("is_verified", False))
+                tick_verified = st.checkbox("✅ Verified", value=is_verified_now, key=f"verified_{u.get('phone')}")
+                if tick_verified != is_verified_now:
+                    supabase.table("users").update({"is_verified": tick_verified}).eq("phone", u.get("phone")).execute()
+                    st.success(f"{'Dah Verified ✅' if tick_verified else 'Verified dibuang'} - {u.get('nama')}")
+                    st.rerun()
+    with tab3:
+        st.subheader("📩 Mesej Dari User")
+        try:
+            msgs = supabase.table("admin_messages").select("*").order("created_at", desc=True).execute().data
+        except:
+            msgs = []
+            st.error("Table admin_messages belum wujud lagi. Run SQL kat Supabase dulu.")
+        if not msgs:
+            st.info("Belum ada mesej lagi.")
+        for msg in msgs:
+            with st.container(border=True):
+                st.write(f"**{msg.get('sender_nama')} ({msg.get('sender_phone')})** - {str(msg.get('created_at',''))[:16]}")
+                st.write(msg.get('mesej'))
+                c1, c2 = st.columns(2)
+                with c1:
+                    wa_user = normalize_phone(msg.get('sender_phone'))
+                    if wa_user.startswith("0"):
+                        wa_user = "60" + wa_user[1:]
+                    st.link_button("📲 Reply WhatsApp User", f"https://wa.me/{wa_user}", use_container_width=True)
+                with c2:
+                    if st.button("Padam Mesej", key=f"del_msg_{msg['id']}", use_container_width=True):
+                        supabase.table("admin_messages").delete().eq("id", msg["id"]).execute()
+                        st.rerun()
