@@ -2,6 +2,7 @@ import streamlit as st
 import hashlib
 import uuid
 import os
+import re
 import requests
 from datetime import datetime, timedelta, date
 from supabase import create_client
@@ -17,6 +18,9 @@ def ambil_secret(nama):
 
 SUPABASE_URL = ambil_secret("SUPABASE_URL")
 SUPABASE_KEY = ambil_secret("SUPABASE_KEY")
+if not SUPABASE_URL or not SUPABASE_KEY:
+    st.error("SUPABASE_URL / SUPABASE_KEY tak set kat Secrets!")
+    st.stop()
 supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
 COVER_URL = ambil_secret("COVER_URL")
 ADMIN_WA = ambil_secret("ADMIN_WA")
@@ -47,19 +51,26 @@ def dah_tamat(end_time_str):
     if not end_time_str:
         return False
     try:
-        end_dt = datetime.fromisoformat(str(end_time_str).replace("Z", ""))
-        return datetime.now() > end_dt
+        end_dt = datetime.fromisoformat(str(end_time_str).replace("Z", "+00:00"))
+        if end_dt.tzinfo is None:
+            return datetime.now() > end_dt
+        return datetime.now(end_dt.tzinfo) > end_dt
     except:
         return False
 
+# FIX 3: Phone standard - buang semua -, space, +
 def normalize_phone(p):
     if not p:
         return ""
-    return str(p).replace("-", "").replace(" ", "").replace("+", "").strip()
+    p = re.sub(r"\D", "", str(p))
+    # 6012... -> 012...
+    if p.startswith("60") and len(p) >= 11:
+        p = "0" + p[2:]
+    return p.strip()
 
 def sorok_plat(plat):
-    if not plat or len(plat) < 3:
-        return plat
+    if not plat or len(plat) < 3 or plat == "-":
+        return plat or "-"
     return plat[:-2] + "XX"
 
 def sorok_nama(nama):
@@ -68,9 +79,10 @@ def sorok_nama(nama):
     return nama[:2] + "***"
 
 def sorok_phone(phone):
-    if not phone or len(phone) < 4:
+    p = normalize_phone(phone)
+    if len(p) < 4:
         return "01X-XXXX-XXXX"
-    return "01X-XXXX-" + phone[-4:]
+    return "01X-XXXX-" + p[-4:]
 
 def kira_motor_terjual():
     tarikh_mula = date(2026, 12, 17)
@@ -83,21 +95,23 @@ def tunjuk_timer(end_time_str, motor_id):
     if not end_time_str:
         return
     try:
-        end_dt = datetime.fromisoformat(str(end_time_str).replace("Z", ""))
+        end_dt = datetime.fromisoformat(str(end_time_str).replace("Z", "+00:00"))
         end_ts = int(end_dt.timestamp() * 1000)
     except:
         return
+    # FIX 1: Buang - dari motor_id untuk jadi nama function JS yang sah
+    safe_id = re.sub(r"[^a-zA-Z0-9_]", "_", str(motor_id))
     html_code = f"""
-    <div id="wrap-{motor_id}" style="background:#111; color:#00ff00; padding:6px; border-radius:8px; text-align:center; font-size:14px; font-weight:bold; font-family:sans-serif;">
-        TINGGAL: <span id="timer-{motor_id}">Loading...</span>
+    <div id="wrap-{safe_id}" style="background:#111; color:#00ff00; padding:6px; border-radius:8px; text-align:center; font-size:14px; font-weight:bold; font-family:sans-serif;">
+        TINGGAL: <span id="timer-{safe_id}">Loading...</span>
     </div>
     <script>
-    function updateTimer_{motor_id}() {{
+    function updateTimer_{safe_id}() {{
         var end = {end_ts};
         var now = new Date().getTime();
         var diff = end - now;
-        var el = document.getElementById("timer-{motor_id}");
-        var wrap = document.getElementById("wrap-{motor_id}");
+        var el = document.getElementById("timer-{safe_id}");
+        var wrap = document.getElementById("wrap-{safe_id}");
         if (!el) return;
         if (diff <= 0) {{
             el.innerHTML = "TAMAT";
@@ -115,8 +129,8 @@ def tunjuk_timer(end_time_str, motor_id):
             wrap.style.color = "white";
         }}
     }}
-    updateTimer_{motor_id}();
-    setInterval(updateTimer_{motor_id}, 1000);
+    updateTimer_{safe_id}();
+    setInterval(updateTimer_{safe_id}, 1000);
     </script>
     """
     components.html(html_code, height=38)
@@ -142,47 +156,26 @@ def delete_gambar_dari_storage(gambar_url_str):
 
 def tunjuk_header_bid():
     jumlah_terjual = kira_motor_terjual()
-    st.image(COVER_URL, use_container_width=True)
+    if COVER_URL:
+        st.image(COVER_URL, use_container_width=True)
     teks_billboard = f"🏍️ DAH {jumlah_terjual} UNIT MOTOR TERJUAL! &nbsp; • &nbsp; 🔥 HARI-HARI ADA YANG MENANG! &nbsp; • &nbsp; JANGAN TUNGGU SAMPAI HABIS! &nbsp; • &nbsp; "
     teks_billboard2 = "🔒 NAK BID KENA VERIFIED DULU! &nbsp; • &nbsp; DAFTAR DENGAN ADMIN UNTUK ELAK JOYBIDDER &nbsp; • &nbsp; 💰 RM10 SETAHUN JE UNTUK KOS URUS PLATFORM &nbsp; • &nbsp; 🚨 JOYBIDDER KENA BAN TERUS! &nbsp; • &nbsp; ✅ VERIFIED = BIDDER SERIUS JE &nbsp; • &nbsp; "
     st.markdown(f"""
     <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Poppins:wght@700&display=swap" rel="stylesheet">
     <style>
-    @keyframes gerak-kiri {{
-        0% {{ transform: translateX(0%); }}
-        100% {{ transform: translateX(-50%); }}
-    }}
-    @keyframes gerak-kanan {{
-        0% {{ transform: translateX(-50%); }}
-        100% {{ transform: translateX(0%); }}
-    }}
-    .billboard-gerak {{
-        overflow: hidden; white-space: nowrap;
-        background: linear-gradient(90deg, #ffcc00, #ff9900);
-        color: #111; padding: 8px 0px; border-radius: 8px;
-        font-family: 'Poppins', sans-serif; font-weight: 700; font-size: 15px;
-        margin-top: 5px; margin-bottom: 5px;
-    }}
+    @keyframes gerak-kiri {{ 0% {{ transform: translateX(0%); }} 100% {{ transform: translateX(-50%); }} }}
+    @keyframes gerak-kanan {{ 0% {{ transform: translateX(-50%); }} 100% {{ transform: translateX(0%); }} }}
+    .billboard-gerak {{ overflow: hidden; white-space: nowrap; background: linear-gradient(90deg, #ffcc00, #ff9900); color: #111; padding: 8px 0px; border-radius: 8px; font-family: 'Poppins', sans-serif; font-weight: 700; font-size: 15px; margin-top: 5px; margin-bottom: 5px; }}
     .billboard-gerak span {{ display: inline-block; animation: gerak-kiri 10s linear infinite; }}
-    .billboard-gerak2 {{
-        overflow: hidden; white-space: nowrap;
-        background: linear-gradient(90deg, #00ff88, #00ccff);
-        color: #111; padding: 8px 0px; border-radius: 8px;
-        font-family: 'Poppins', sans-serif; font-weight: 700; font-size: 14px;
-        margin-top: 0px; margin-bottom: 8px;
-    }}
+    .billboard-gerak2 {{ overflow: hidden; white-space: nowrap; background: linear-gradient(90deg, #00ff88, #00ccff); color: #111; padding: 8px 0px; border-radius: 8px; font-family: 'Poppins', sans-serif; font-weight: 700; font-size: 14px; margin-top: 0px; margin-bottom: 8px; }}
     .billboard-gerak2 span {{ display: inline-block; animation: gerak-kanan 14s linear infinite; }}
     </style>
     <div style="text-align:center; margin-top:-10px; margin-bottom:2px;">
         <span style="font-family:'Bebas Neue', sans-serif; font-size:46px; letter-spacing:3px; color:#fff; text-shadow: 2px 2px 0px #ff0000, 4px 4px 8px rgba(0,0,0,0.6);">MOTOR TENGAH BID</span>
         <div style="font-family:'Poppins', sans-serif; font-size:12px; letter-spacing:5px; color:#ffcc00; margin-top:-8px;">🔥 BID • MENANG • BAWA BALIK 🔥</div>
     </div>
-    <div class="billboard-gerak">
-        <span>{teks_billboard}{teks_billboard}</span>
-    </div>
-    <div class="billboard-gerak2">
-        <span>{teks_billboard2}{teks_billboard2}</span>
-    </div>
+    <div class="billboard-gerak"><span>{teks_billboard}{teks_billboard}</span></div>
+    <div class="billboard-gerak2"><span>{teks_billboard2}{teks_billboard2}</span></div>
     <div style="text-align:center; background:#25D366; color:white; padding:11px; border-radius:10px; font-family:'Poppins', sans-serif; font-weight:700; font-size:16px; margin-bottom:12px;">💬 ADA MASALAH? MESEJ ADMIN KAT BAWAH 👇</div>
     """, unsafe_allow_html=True)
 
@@ -190,28 +183,28 @@ if "phone" not in st.session_state:
     st.session_state.phone = None
     st.session_state.nama = ""
     st.session_state.role = "user"
+    st.session_state.is_verified = False
 
 if st.session_state.phone is None:
     try:
         qp = st.query_params
         phone_simpan = qp.get("phone", None)
         if phone_simpan:
+            phone_simpan = normalize_phone(phone_simpan)
             res_auto = supabase.table("users").select("*").eq("phone", phone_simpan).execute()
             if res_auto.data:
                 st.session_state.phone = phone_simpan
                 st.session_state.nama = res_auto.data[0]["nama"]
                 st.session_state.role = res_auto.data[0]["role"]
+                st.session_state.is_verified = bool(res_auto.data[0].get("is_verified", False))
     except:
         pass
 
-components.html("""
-<script>
-setInterval(function(){ fetch(window.location.href, {method:'HEAD'}); }, 240000);
-</script>
-""", height=0)
+components.html("""<script>setInterval(function(){ fetch(window.location.href, {method:'HEAD'}); }, 240000);</script>""", height=0)
 
 if st.session_state.phone is None:
-    st.image(COVER_URL, use_container_width=True)
+    if COVER_URL:
+        st.image(COVER_URL, use_container_width=True)
     st.title("BID MOTOR MALAYSIA")
     st.write("Motor secondhand orang biasa, bid macam eBay. Login pakai No Phone je.")
     tab_login, tab_daftar = st.tabs(["Login", "Daftar Baru"])
@@ -219,15 +212,17 @@ if st.session_state.phone is None:
         phone = st.text_input("No Phone", placeholder="012-3456789")
         pw = st.text_input("Password", type="password")
         if st.button("LOGIN", use_container_width=True):
-            res = supabase.table("users").select("*").eq("phone", phone).execute()
+            phone_n = normalize_phone(phone)
+            res = supabase.table("users").select("*").eq("phone", phone_n).execute()
             if res.data and res.data[0]["password"] == hash_pw(pw):
                 if res.data[0].get("is_banned"):
                     st.error(f"Akaun kau dah kena BAN. Sebab: {res.data[0].get('banned_reason','Langgar rules')}. Contact admin.")
                     st.stop()
-                st.session_state.phone = phone
+                st.session_state.phone = phone_n
                 st.session_state.nama = res.data[0]["nama"]
                 st.session_state.role = res.data[0]["role"]
-                st.query_params["phone"] = phone
+                st.session_state.is_verified = bool(res.data[0].get("is_verified", False))
+                st.query_params["phone"] = phone_n
                 st.rerun()
             else:
                 st.error("No phone atau password salah.")
@@ -236,17 +231,18 @@ if st.session_state.phone is None:
         phone_baru = st.text_input("No Phone Baru", placeholder="012-3456789")
         pw_baru = st.text_input("Buat Password", type="password")
         if st.button("DAFTAR", use_container_width=True):
-            check = supabase.table("users").select("*").eq("phone", phone_baru).execute()
+            phone_baru_n = normalize_phone(phone_baru)
+            check = supabase.table("users").select("*").eq("phone", phone_baru_n).execute()
             if check.data:
                 st.error("No phone ni dah daftar dah.")
-            elif not nama or not phone_baru or not pw_baru:
+            elif not nama or not phone_baru_n or not pw_baru:
                 st.error("Isi semua dulu bro.")
             else:
-                supabase.table("users").insert({"nama": nama, "phone": phone_baru, "password": hash_pw(pw_baru), "role": "user"}).execute()
+                supabase.table("users").insert({"nama": nama, "phone": phone_baru_n, "password": hash_pw(pw_baru), "role": "user"}).execute()
                 st.success("Dah daftar! Pergi tab Login sekarang.")
     st.stop()
 
-st.sidebar.write(f"Hi, {st.session_state.nama}")
+st.sidebar.write(f"Hi, {st.session_state.nama} {'✅ Verified' if st.session_state.get('is_verified') else ''}")
 st.sidebar.write(f"{st.session_state.phone}")
 st.sidebar.link_button("🔔 ON Notification - Tekan Sini Dulu", f"{NOTIF_PAGE_URL}?phone={st.session_state.phone}", use_container_width=True)
 st.sidebar.caption("Tekan sekali je seumur hidup, lepas tu bila kena potong bid, phone akan bunyi notification walau app tutup.")
@@ -255,6 +251,7 @@ if st.sidebar.button("Logout"):
     st.session_state.phone = None
     st.session_state.nama = ""
     st.session_state.role = "user"
+    st.session_state.is_verified = False
     st.rerun()
 
 if st.session_state.role == "admin":
@@ -289,7 +286,7 @@ if menu == "Join Bid":
             st.info(f"Belum ada {nama_kategori} lagi. Kau jadi orang pertama letak {nama_kategori}!")
     try:
         users_all = supabase.table("users").select("phone,is_verified").execute().data
-        verified_map = {u["phone"]: bool(u.get("is_verified", False)) for u in users_all}
+        verified_map = {normalize_phone(u["phone"]): bool(u.get("is_verified", False)) for u in users_all}
     except:
         verified_map = {}
     for m in motors:
@@ -305,7 +302,7 @@ if menu == "Join Bid":
                     st.info("Tiada gambar")
             with col_kanan:
                 kategori_papar = m.get("kategori", "Motor")
-                badge_verified = " ✅ Verified" if verified_map.get(m.get("seller_phone"), False) else ""
+                badge_verified = " ✅ Verified" if verified_map.get(normalize_phone(m.get("seller_phone")), False) else ""
                 if kategori_papar == "Motor":
                     st.markdown(f"**{m['model']} - {sorok_plat(m['plat'])}**")
                     st.caption(f"📦 Kategori: {kategori_papar} | Seller: {m.get('seller_nama','-')}{badge_verified}")
@@ -330,7 +327,7 @@ if menu == "Join Bid":
                 phone_pemenang = normalize_phone(pemenang_phone)
                 saya_menang = (tamat and pemenang_phone and phone_saya == phone_pemenang)
                 if last_bid:
-                    is_verified_leader = verified_map.get(last_bid[0]['bidder_phone'], False)
+                    is_verified_leader = verified_map.get(normalize_phone(last_bid[0]['bidder_phone']), False)
                     badge_leader = " ✅" if is_verified_leader else ""
                     nama_leader = last_bid[0]['bidder_nama']
                     harga_leader = last_bid[0]['harga']
@@ -339,23 +336,44 @@ if menu == "Join Bid":
                     seller_no = normalize_phone(m["seller_phone"])
                     if seller_no.startswith("0"):
                         seller_no = "60" + seller_no[1:]
-                    wa_link = f"https://wa.me/{seller_no}?text=Hi, saya PEMENANG bid {m['model']} {m['plat']} kat BID MOTOR. Harga menang RM {m['harga_now']}"
-                    st.success(f"🏆 TAHNIAH! KAU MENANG! No Plat penuh: {m['plat']}")
+                    wa_link = f"https://wa.me/{seller_no}?text=Hi, saya PEMENANG bid {m['model']} {m.get('plat','')} kat BID MOTOR. Harga menang RM {m['harga_now']}"
+                    st.success(f"🏆 TAHNIAH! KAU MENANG! No Plat penuh: {m.get('plat','-')}")
                     st.link_button("📲 WhatsApp Seller - KAU MENANG!", wa_link, use_container_width=True, type="primary")
                 col1, col2 = st.columns(2)
                 with col1:
                     if not tamat:
                         step = m.get("bid_step", 100) or 100
                         bid_baru = m["harga_now"] + step
-                        if st.button(f"BID RM {bid_baru} (+RM {step})", key=f"bid_{m['id']}", use_container_width=True):
-                            supabase.table("bids").insert({"motor_id": m["id"], "bidder_phone": st.session_state.phone, "bidder_nama": st.session_state.nama, "harga": bid_baru}).execute()
-                            supabase.table("motors").update({"harga_now": bid_baru}).eq("id", m["id"]).execute()
-                            if last_bid and last_bid[0]['bidder_phone'] != st.session_state.phone:
-                                hantar_notif_onesignal(last_bid[0]['bidder_phone'], "Bid kau dah kena potong! 😱", f"{m['model']} dah kena bid RM {bid_baru}. Bid balik sekarang!")
-                            if m.get("seller_phone") and m.get("seller_phone") != st.session_state.phone:
-                                hantar_notif_onesignal(m.get("seller_phone"), "Ada orang bid barang kau! 🔥", f"{m['model']} sekarang RM {bid_baru}.")
-                            st.success(f"Kau dah bid RM {bid_baru}!")
-                            st.rerun()
+                        # FIX 2 & 4: Block kalau tak verified / seller bid sendiri / tak tamat
+                        saya_seller = normalize_phone(m.get("seller_phone")) == phone_saya
+                        boleh_bid = True
+                        sebab_block = ""
+                        if saya_seller:
+                            boleh_bid = False
+                            sebab_block = "Ni barang kau sendiri, tak boleh bid."
+                        elif not st.session_state.get("is_verified") and st.session_state.role != "admin":
+                            boleh_bid = False
+                            sebab_block = "Kena Verified dulu baru boleh bid. Pergi menu ✅ Mohon Verified."
+                        if boleh_bid:
+                            if st.button(f"BID RM {bid_baru} (+RM {step})", key=f"bid_{m['id']}", use_container_width=True):
+                                # Re-check harga terkini untuk elak 2 orang bid serentak
+                                fresh = supabase.table("motors").select("harga_now,end_time").eq("id", m["id"]).execute().data
+                                if fresh and dah_tamat(fresh[0].get("end_time")):
+                                    st.error("Bid dah tamat masa kau tekan.")
+                                    st.rerun()
+                                harga_terkini = fresh[0]["harga_now"] if fresh else m["harga_now"]
+                                bid_baru_fresh = harga_terkini + step
+                                supabase.table("bids").insert({"motor_id": m["id"], "bidder_phone": st.session_state.phone, "bidder_nama": st.session_state.nama, "harga": bid_baru_fresh}).execute()
+                                supabase.table("motors").update({"harga_now": bid_baru_fresh}).eq("id", m["id"]).execute()
+                                if last_bid and normalize_phone(last_bid[0]['bidder_phone']) != phone_saya:
+                                    hantar_notif_onesignal(last_bid[0]['bidder_phone'], "Bid kau dah kena potong! 😱", f"{m['model']} dah kena bid RM {bid_baru_fresh}. Bid balik sekarang!")
+                                if m.get("seller_phone") and normalize_phone(m.get("seller_phone")) != phone_saya:
+                                    hantar_notif_onesignal(m.get("seller_phone"), "Ada orang bid barang kau! 🔥", f"{m['model']} sekarang RM {bid_baru_fresh}.")
+                                st.success(f"Kau dah bid RM {bid_baru_fresh}!")
+                                st.rerun()
+                        else:
+                            st.button(f"BID RM {bid_baru} (+RM {step})", key=f"bid_{m['id']}", disabled=True, use_container_width=True)
+                            st.caption(f"🚫 {sebab_block}")
                     else:
                         st.button("BID DITUTUP", key=f"bid_closed_{m['id']}", disabled=True, use_container_width=True)
                 with col2:
@@ -375,7 +393,7 @@ if menu == "Join Bid":
                 for b in bids_public[:3]:
                     nama_sorok = sorok_nama(b.get('bidder_nama',''))
                     phone_sorok = sorok_phone(b.get('bidder_phone',''))
-                    is_verified_bidder = verified_map.get(b.get('bidder_phone'), False)
+                    is_verified_bidder = verified_map.get(normalize_phone(b.get('bidder_phone')), False)
                     badge_bidder = " ✅ Verified" if is_verified_bidder else ""
                     if b == bids_public[0]:
                         st.caption(f"🥇 {nama_sorok}{badge_bidder} ({phone_sorok}) - RM {b['harga']} 🔥")
@@ -505,11 +523,15 @@ elif menu == "✅ Mohon Verified":
             st.balloons()
 
 elif menu == "Admin Panel":
+    if st.session_state.role != "admin":
+        st.error("Kau bukan admin!")
+        st.stop()
     st.title("Admin Panel")
     motors = supabase.table("motors").select("*").order("created_at", desc=True).execute().data
     users = supabase.table("users").select("*").execute().data
     st.metric("Jumlah Motor Pernah Diletak", len(motors))
-    st.metric("Anggaran Komisyen (RM100 x motor)", f"RM {len(motors) * 100}")
+    # FIX: Komisyen ikut RM10 verified, bukan RM100
+    st.metric("Anggaran Yuran Verified (RM10 x user verified)", f"RM {sum(1 for u in users if u.get('is_verified')) * 10}")
     tab1, tab2, tab3 = st.tabs(["Urus Iklan", "Urus User / Ban", "📩 Inbox Admin"])
     with tab1:
         st.subheader("Senarai Semua Iklan")
@@ -517,7 +539,7 @@ elif menu == "Admin Panel":
             st.info("Takde iklan lagi.")
         for m in motors:
             with st.container(border=True):
-                st.write(f"**{m['model']} - {m['plat']}** | Seller: {m.get('seller_nama')} ({m.get('seller_phone')}) | Status: {m.get('status')} | Harga: RM {m.get('harga_now')} | Tapak: RM {m.get('harga_mula')} | Step: RM {m.get('bid_step', 100)} | Kategori: {m.get('kategori','Motor')}")
+                st.write(f"**{m['model']} - {m.get('plat','-')}** | Seller: {m.get('seller_nama')} ({m.get('seller_phone')}) | Status: {m.get('status')} | Harga: RM {m.get('harga_now')} | Tapak: RM {m.get('harga_mula')} | Step: RM {m.get('bid_step', 100)} | Kategori: {m.get('kategori','Motor')}")
                 if m.get("status") == "hidden":
                     st.warning("Iklan ni tengah DISEMBUNYIKAN - orang tak nampak")
                 if m.get("gambar_url"):
@@ -550,7 +572,7 @@ elif menu == "Admin Panel":
                             supabase.table("bids").delete().eq("motor_id", mm["id"]).execute()
                             delete_gambar_dari_storage(mm.get("gambar_url"))
                         supabase.table("motors").delete().eq("seller_phone", seller_phone).execute()
-                        supabase.table("users").update({"is_banned": True, "banned_reason": f"Iklan {m['model']} {m['plat']} dipadam admin - langgar rules"}).eq("phone", seller_phone).execute()
+                        supabase.table("users").update({"is_banned": True, "banned_reason": f"Iklan {m['model']} {m.get('plat','')} dipadam admin - langgar rules"}).eq("phone", seller_phone).execute()
                         st.success(f"Seller {seller_phone} dah kena BAN + semua iklan dia dah delete.")
                         st.rerun()
                 with c3:
@@ -581,6 +603,18 @@ elif menu == "Admin Panel":
                     supabase.table("users").update({"is_verified": tick_verified}).eq("phone", u.get("phone")).execute()
                     st.success(f"{'Dah Verified ✅' if tick_verified else 'Verified dibuang'} - {u.get('nama')}")
                     st.rerun()
+                # FIX 5: Butang Ban / Unban
+                b1, b2 = st.columns(2)
+                with b1:
+                    if not is_banned:
+                        if st.button("🚫 BAN User", key=f"ban_user_{u.get('phone')}", use_container_width=True):
+                            supabase.table("users").update({"is_banned": True, "banned_reason": "Ban oleh admin dari Admin Panel"}).eq("phone", u.get("phone")).execute()
+                            st.rerun()
+                with b2:
+                    if is_banned:
+                        if st.button("✅ Unban User", key=f"unban_user_{u.get('phone')}", use_container_width=True):
+                            supabase.table("users").update({"is_banned": False, "banned_reason": ""}).eq("phone", u.get("phone")).execute()
+                            st.rerun()
     with tab3:
         st.subheader("📩 Mesej Dari User")
         try:
