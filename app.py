@@ -58,12 +58,10 @@ def dah_tamat(end_time_str):
     except:
         return False
 
-# FIX 3: Phone standard - buang semua -, space, +
 def normalize_phone(p):
     if not p:
         return ""
     p = re.sub(r"\D", "", str(p))
-    # 6012... -> 012...
     if p.startswith("60") and len(p) >= 11:
         p = "0" + p[2:]
     return p.strip()
@@ -99,7 +97,6 @@ def tunjuk_timer(end_time_str, motor_id):
         end_ts = int(end_dt.timestamp() * 1000)
     except:
         return
-    # FIX 1: Buang - dari motor_id untuk jadi nama function JS yang sah
     safe_id = re.sub(r"[^a-zA-Z0-9_]", "_", str(motor_id))
     html_code = f"""
     <div id="wrap-{safe_id}" style="background:#111; color:#00ff00; padding:6px; border-radius:8px; text-align:center; font-size:14px; font-weight:bold; font-family:sans-serif;">
@@ -344,7 +341,6 @@ if menu == "Join Bid":
                     if not tamat:
                         step = m.get("bid_step", 100) or 100
                         bid_baru = m["harga_now"] + step
-                        # FIX 2 & 4: Block kalau tak verified / seller bid sendiri / tak tamat
                         saya_seller = normalize_phone(m.get("seller_phone")) == phone_saya
                         boleh_bid = True
                         sebab_block = ""
@@ -356,7 +352,6 @@ if menu == "Join Bid":
                             sebab_block = "Kena Verified dulu baru boleh bid. Pergi menu ✅ Mohon Verified."
                         if boleh_bid:
                             if st.button(f"BID RM {bid_baru} (+RM {step})", key=f"bid_{m['id']}", use_container_width=True):
-                                # Re-check harga terkini untuk elak 2 orang bid serentak
                                 fresh = supabase.table("motors").select("harga_now,end_time").eq("id", m["id"]).execute().data
                                 if fresh and dah_tamat(fresh[0].get("end_time")):
                                     st.error("Bid dah tamat masa kau tekan.")
@@ -460,7 +455,7 @@ elif menu == "Listing My Bid":
         st.write(label_gambar)
         gambar_files = st.file_uploader(label_upload, type=["jpg", "jpeg", "png"], accept_multiple_files=True)
         st.caption(tips_gambar)
-        hari = st.slider("Berapa hari nak buka bid?", 1, 7, 3)
+        hari = st.slider("Berapa hari nak buka bid?", 1, 30, 7)
         btn_label = "LETAK MOTOR UNTUK BID" if kategori == "Motor" else "LETAK UNTUK BID"
         submit = st.form_submit_button(btn_label, use_container_width=True)
         if submit:
@@ -530,7 +525,6 @@ elif menu == "Admin Panel":
     motors = supabase.table("motors").select("*").order("created_at", desc=True).execute().data
     users = supabase.table("users").select("*").execute().data
     st.metric("Jumlah Motor Pernah Diletak", len(motors))
-    # FIX: Komisyen ikut RM10 verified, bukan RM100
     st.metric("Anggaran Yuran Verified (RM10 x user verified)", f"RM {sum(1 for u in users if u.get('is_verified')) * 10}")
     tab1, tab2, tab3 = st.tabs(["Urus Iklan", "Urus User / Ban", "📩 Inbox Admin"])
     with tab1:
@@ -603,7 +597,6 @@ elif menu == "Admin Panel":
                     supabase.table("users").update({"is_verified": tick_verified}).eq("phone", u.get("phone")).execute()
                     st.success(f"{'Dah Verified ✅' if tick_verified else 'Verified dibuang'} - {u.get('nama')}")
                     st.rerun()
-                # FIX 5: Butang Ban / Unban
                 b1, b2 = st.columns(2)
                 with b1:
                     if not is_banned:
