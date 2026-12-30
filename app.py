@@ -7,6 +7,7 @@ import requests
 from datetime import datetime, timedelta, date
 from supabase import create_client
 import streamlit.components.v1 as components
+import bcrypt
 
 def ambil_secret(nama):
     try:
@@ -44,8 +45,22 @@ def hantar_notif_onesignal(external_user_id, tajuk, mesej):
 
 st.set_page_config(page_title="BID MOTOR", layout="wide")
 
+# FIX 2: Password bcrypt + support password lama SHA256
 def hash_pw(pw):
-    return hashlib.sha256(pw.encode()).hexdigest()
+    return bcrypt.hashpw(pw.encode(), bcrypt.gensalt()).decode()
+
+def check_pw(pw, hash_simpan):
+    if not hash_simpan:
+        return False
+    # Kalau dah bcrypt
+    if hash_simpan.startswith("$2b$") or hash_simpan.startswith("$2a$"):
+        try:
+            return bcrypt.checkpw(pw.encode(), hash_simpan.encode())
+        except:
+            return False
+    else:
+        # Password lama SHA256 - user lama masih boleh login
+        return hashlib.sha256(pw.encode()).hexdigest() == hash_simpan
 
 def dah_tamat(end_time_str):
     if not end_time_str:
@@ -181,22 +196,12 @@ if "phone" not in st.session_state:
     st.session_state.nama = ""
     st.session_state.role = "user"
     st.session_state.is_verified = False
+if "login_fail" not in st.session_state:
+    st.session_state.login_fail = {}
+if "login_lock" not in st.session_state:
+    st.session_state.login_lock = {}
 
-if st.session_state.phone is None:
-    try:
-        qp = st.query_params
-        phone_simpan = qp.get("phone", None)
-        if phone_simpan:
-            phone_simpan = normalize_phone(phone_simpan)
-            res_auto = supabase.table("users").select("*").eq("phone", phone_simpan).execute()
-            if res_auto.data:
-                st.session_state.phone = phone_simpan
-                st.session_state.nama = res_auto.data[0]["nama"]
-                st.session_state.role = res_auto.data[0]["role"]
-                st.session_state.is_verified = bool(res_auto.data[0].get("is_verified", False))
-    except:
-        pass
-
+# FIX 1: BUANG auto-login pakai ?phone= - login mesti pakai password je
 components.html("""<script>setInterval(function(){ fetch(window.location.href, {method:'HEAD'}); }, 240000);</script>""", height=0)
 
 if st.session_state.phone is None:
@@ -210,19 +215,37 @@ if st.session_state.phone is None:
         pw = st.text_input("Password", type="password")
         if st.button("LOGIN", use_container_width=True):
             phone_n = normalize_phone(phone)
+            lock_sampai = st.session_state.login_lock.get(phone_n)
+            if lock_sampai and datetime.now() < lock_sampai:
+                baki = int((lock_sampai - datetime.now()).total_seconds() // 60) + 1
+                st.error(f"Akaun ni lock sebab 5 kali salah password. Cuba lagi dalam {baki} minit.")
+                st.stop()
             res = supabase.table("users").select("*").eq("phone", phone_n).execute()
-            if res.data and res.data[0]["password"] == hash_pw(pw):
+            if res.data and check_pw(pw, res.data[0]["password"]):
                 if res.data[0].get("is_banned"):
                     st.error(f"Akaun kau dah kena BAN. Sebab: {res.data[0].get('banned_reason','Langgar rules')}. Contact admin.")
                     st.stop()
+                st.session_state.login_fail[phone_n] = 0
+                st.session_state.login_lock.pop(phone_n, None)
+                # Auto upgrade password lama SHA256 ke bcrypt
+                if not str(res.data[0]["password"]).startswith("$2b$"):
+                    try:
+                        supabase.table("users").update({"password": hash_pw(pw)}).eq("phone", phone_n).execute()
+                    except:
+                        pass
                 st.session_state.phone = phone_n
                 st.session_state.nama = res.data[0]["nama"]
                 st.session_state.role = res.data[0]["role"]
                 st.session_state.is_verified = bool(res.data[0].get("is_verified", False))
-                st.query_params["phone"] = phone_n
                 st.rerun()
             else:
-                st.error("No phone atau password salah.")
+                fail = st.session_state.login_fail.get(phone_n, 0) + 1
+                st.session_state.login_fail[phone_n] = fail
+                if fail >= 5:
+                    st.session_state.login_lock[phone_n] = datetime.now() + timedelta(minutes=15)
+                    st.error("Dah 5 kali salah! Akaun lock 15 minit. Cuba lagi nanti.")
+                else:
+                    st.error(f"No phone atau password salah. Cuba {fail}/5")
     with tab_daftar:
         nama = st.text_input("Nama Penuh")
         phone_baru = st.text_input("No Phone Baru", placeholder="012-3456789")
@@ -244,7 +267,6 @@ st.sidebar.write(f"{st.session_state.phone}")
 st.sidebar.link_button("🔔 ON Notification - Tekan Sini Dulu", f"{NOTIF_PAGE_URL}?phone={st.session_state.phone}", use_container_width=True)
 st.sidebar.caption("Tekan sekali je seumur hidup, lepas tu bila kena potong bid, phone akan bunyi notification walau app tutup.")
 if st.sidebar.button("Logout"):
-    st.query_params.clear()
     st.session_state.phone = None
     st.session_state.nama = ""
     st.session_state.role = "user"
